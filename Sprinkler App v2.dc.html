@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;padding:0}
+body{background:#e6eaec;font-family:Assistant,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+input,button{font-family:inherit}
+a{color:#0e8b9b;text-decoration:none}
+a:hover{color:#0a6d7a}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+.sc::-webkit-scrollbar{width:0}
+</style>
+</helmet>
+
+<div style="min-height:100vh;display:flex;align-items:flex-start;justify-content:center;gap:26px;padding:28px;flex-wrap:wrap">
+
+<div dir="rtl" style="width:390px;height:844px;flex:none;position:relative;background:#f4f7f8;border-radius:46px;overflow:hidden;box-shadow:0 2px 4px rgba(16,40,50,.08),0 24px 60px rgba(16,40,50,.22),0 0 0 10px #1b2a31,0 0 0 11px #33454e">
+
+  <div dir="ltr" style="height:46px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 26px 6px;font-size:14px;font-weight:600;color:#16232a;position:relative;z-index:5">
+    <span>21:14</span>
+    <span style="display:flex;align-items:center;gap:5px">
+      <span style="display:flex;align-items:flex-end;gap:2px"><span style="width:3px;height:5px;background:#16232a;border-radius:1px"></span><span style="width:3px;height:8px;background:#16232a;border-radius:1px"></span><span style="width:3px;height:11px;background:#16232a;border-radius:1px"></span></span>
+      <span style="width:22px;height:11px;border:1.5px solid #16232a;border-radius:3px;padding:1.5px;display:block"><span style="display:block;width:70%;height:100%;background:#16232a;border-radius:1px"></span></span>
+    </span>
+  </div>
+
+  <!-- ══ LOGIN ══ -->
+  <sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
+  <div class="sc" style="height:798px;overflow-y:auto;padding:36px 26px 30px;display:flex;flex-direction:column">
+    <div style="width:76px;height:76px;border-radius:26px;background:#e2f2f4;display:flex;align-items:center;justify-content:center;margin:14px auto 0">
+      <div style="width:30px;height:30px;border-radius:50%;border:4px solid #0e8b9b"></div>
+    </div>
+    <h1 style="margin:22px 0 6px;text-align:center;font-size:26px;font-weight:700;color:#16232a">בקרת השקיה</h1>
+    <p style="margin:0;text-align:center;font-size:15px;line-height:1.5;color:#6b7d86">הזינו את סיסמת הבעלים כדי לנהל את מערכות ההשקיה</p>
+
+    <div style="margin-top:26px">
+      <label style="display:block;font-size:14px;font-weight:600;color:#3f5158;margin-bottom:8px">סיסמת הבעלים</label>
+      <div style="position:relative;display:flex;align-items:center">
+        <input type="{{ pwType }}" value="{{ pw }}" onChange="{{ onPw }}" placeholder="הזינו סיסמה" style="width:100%;height:56px;border-radius:16px;border:1.5px solid #d3dcdf;background:#fff;padding:0 16px 0 96px;font-size:17px;color:#16232a;outline:none" />
+        <button onClick="{{ toggleShowPw }}" style="position:absolute;left:8px;height:44px;min-width:80px;border:0;background:#eef2f3;border-radius:12px;font-size:13.5px;font-weight:600;color:#3f5158;cursor:pointer">{{ pwToggleLabel }}</button>
+      </div>
+      <p style="margin:8px 2px 0;font-size:13px;color:#8a999f">רמז להדגמה: הסיסמה היא 1234</p>
+    </div>
+
+    <sc-if value="{{ pwErrWrong }}" hint-placeholder-val="{{ false }}">
+    <div style="margin-top:14px;display:flex;gap:10px;padding:13px 14px;background:#fbeceb;border-radius:14px">
+      <span style="width:20px;height:20px;border-radius:50%;background:#c8362f;color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">!</span>
+      <span style="font-size:14px;line-height:1.45;color:#8d2b26">הסיסמה שהוזנה שגויה. אפשר לנסות שוב.</span>
+    </div>
+    </sc-if>
+    <sc-if value="{{ pwErrUnreach }}" hint-placeholder-val="{{ false }}">
+    <div style="margin-top:14px;display:flex;gap:10px;padding:13px 14px;background:#fdf1e2;border-radius:14px">
+      <span style="width:20px;height:20px;border-radius:50%;background:#c9720c;color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">!</span>
+      <span style="font-size:14px;line-height:1.45;color:#8a5109">אין כרגע מענה מאף מערכת השקיה. בדקו שהטלפון מחובר לרשת הביתית ונסו שוב.</span>
+    </div>
+    </sc-if>
+
+    <button onClick="{{ doLogin }}" style="margin-top:18px;height:56px;width:100%;border:0;border-radius:16px;background:#0e8b9b;color:#fff;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(14,139,155,.28)">כניסה</button>
+    <button onClick="{{ startSetup }}" style="margin-top:12px;height:48px;width:100%;border:0;background:transparent;color:#0e8b9b;font-size:15px;font-weight:600;cursor:pointer">חיבור מערכת השקיה חדשה</button>
+
+    <div style="flex:1;min-height:24px"></div>
+    <p style="margin:0;font-size:12.5px;line-height:1.6;color:#8a999f;text-align:center">הסיסמה נקבעת מראש בעת צריבת התוכנה לבקר. שינוי הסיסמה מתבצע על ידי בעל המערכת בלבד, ולא ניתן לשנותה מתוך האפליקציה.</p>
+  </div>
+  </sc-if>
+
+  <!-- ══ SETUP WIZARD ══ -->
+  <sc-if value="{{ isSetup }}" hint-placeholder-val="{{ false }}">
+  <div class="sc" style="height:798px;overflow-y:auto;padding:10px 24px 30px;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;justify-content:space-between;height:44px">
+      <button onClick="{{ setupBack }}" style="width:44px;height:44px;border:0;background:transparent;font-size:22px;color:#3f5158;cursor:pointer">→</button>
+      <span style="font-size:13.5px;font-weight:600;color:#6b7d86">{{ setupCounter }}</span>
+    </div>
+    <div style="display:flex;gap:5px;margin:6px 0 24px">
+      <sc-for list="{{ setupDots }}" as="d" hint-placeholder-count="6">
+        <span style="height:4px;flex:1;border-radius:2px;background:{{ d.bg }}"></span>
+      </sc-for>
+    </div>
+    <h2 style="margin:0 0 8px;font-size:23px;font-weight:700;color:#16232a;text-wrap:pretty">{{ setupTitle }}</h2>
+    <p style="margin:0 0 20px;font-size:15px;line-height:1.55;color:#6b7d86;text-wrap:pretty">{{ setupBody }}</p>
+
+    <sc-if value="{{ setupStepIs0 }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fff;border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+      <div style="display:flex;align-items:center;gap:12px;padding-bottom:13px;border-bottom:1px solid #eef2f3">
+        <span style="width:26px;height:26px;border-radius:50%;background:#e2f2f4;color:#0b6f7c;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">1</span>
+        <span style="font-size:14.5px;line-height:1.45;color:#3f5158">פתחו את הגדרות הוויי־פיי בטלפון</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #eef2f3">
+        <span style="width:26px;height:26px;border-radius:50%;background:#e2f2f4;color:#0b6f7c;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">2</span>
+        <span style="font-size:14.5px;line-height:1.45;color:#3f5158">התחברו לרשת <span dir="ltr" style="unicode-bidi:isolate;font-weight:700">Irrigation-Setup</span></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;padding-top:13px">
+        <span style="width:26px;height:26px;border-radius:50%;background:#e2f2f4;color:#0b6f7c;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">3</span>
+        <span style="font-size:14.5px;line-height:1.45;color:#3f5158">חזרו לאפליקציה והמשיכו</span>
+      </div>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ setupStepIs1 }}" hint-placeholder-val="{{ false }}">
+    <div>
+      <div style="display:flex;align-items:center;gap:9px;margin-bottom:12px">
+        <span style="width:16px;height:16px;border-radius:50%;border:2.5px solid #dbe6e8;border-top-color:#0e8b9b;animation:spin 1s linear infinite"></span>
+        <span style="font-size:13.5px;color:#6b7d86">הבקר סורק את הרשתות שבסביבה</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <sc-for list="{{ networks }}" as="n" hint-placeholder-count="3">
+          <button onClick="{{ n.pick }}" style="display:flex;align-items:center;justify-content:space-between;width:100%;min-height:60px;padding:0 16px;background:#fff;border:1.5px solid {{ n.bd }};border-radius:16px;cursor:pointer;text-align:right">
+            <span dir="ltr" style="unicode-bidi:isolate;font-size:16px;font-weight:600;color:#16232a">{{ n.ssid }}</span>
+            <span style="font-size:13px;color:#6b7d86">{{ n.strength }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ setupStepIs2 }}" hint-placeholder-val="{{ false }}">
+    <div>
+      <label style="display:block;font-size:14px;font-weight:600;color:#3f5158;margin-bottom:8px">סיסמת הרשת <span dir="ltr" style="unicode-bidi:isolate">{{ setupSsid }}</span></label>
+      <input type="password" value="{{ setupPw }}" onChange="{{ onSetupPw }}" placeholder="סיסמת הרשת הביתית" style="width:100%;height:56px;border-radius:16px;border:1.5px solid {{ setupPwBd }};background:#fff;padding:0 16px;font-size:17px;color:#16232a;outline:none" />
+      <sc-if value="{{ setupPwErr }}" hint-placeholder-val="{{ false }}">
+        <div style="margin-top:12px;display:flex;gap:10px;padding:13px 14px;background:#fbeceb;border-radius:14px">
+          <span style="width:20px;height:20px;border-radius:50%;background:#c8362f;color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">!</span>
+          <span style="font-size:14px;line-height:1.45;color:#8d2b26">סיסמת הוויי־פיי שגויה. הבקר לא הצליח להתחבר לרשת.</span>
+        </div>
+      </sc-if>
+      <p style="margin:10px 2px 0;font-size:13px;line-height:1.5;color:#8a999f">הסיסמה נשלחת ישירות לבקר ברשת ההתקנה המקומית, נשמרת בו בלבד, ולא תוצג שוב לאחר סיום ההתקנה.</p>
+      <p style="margin:8px 2px 0;font-size:12.5px;color:#a4b1b6">להדגמת שגיאה: הזינו סיסמה קצרה משלושה תווים.</p>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ setupStepIs3 }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <sc-for list="{{ progressSteps }}" as="p" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+          <span style="width:24px;height:24px;border-radius:50%;background:{{ p.bg }};color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">{{ p.glyph }}</span>
+          <span style="font-size:14.5px;font-weight:600;color:{{ p.fg }}">{{ p.label }}</span>
+        </div>
+      </sc-for>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ setupStepIs4 }}" hint-placeholder-val="{{ false }}">
+    <div>
+      <div style="display:flex;gap:11px;padding:14px;background:#fdf1e2;border-radius:16px;margin-bottom:16px">
+        <span style="width:20px;height:20px;border-radius:50%;background:#c9720c;color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px">!</span>
+        <div style="font-size:14px;line-height:1.5;color:#8a5109">לא הצלחנו למצוא את הבקר אוטומטית ברשת הביתית. אפשר לאתר אותו באחת הדרכים הבאות.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="background:#fff;border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+          <div style="font-size:15px;font-weight:700;color:#16232a;margin-bottom:9px">קוד המכשיר</div>
+          <div style="font-size:13px;color:#6b7d86;margin-bottom:10px">הקוד מודפס על מדבקה בגב הבקר, בתבנית <span dir="ltr" style="unicode-bidi:isolate;font-weight:600">4C-19-A7</span>.</div>
+          <input type="text" value="{{ discCode }}" onChange="{{ onDiscCode }}" placeholder="4C-19-A7" style="width:100%;height:50px;border-radius:14px;border:1.5px solid #d3dcdf;padding:0 14px;font-size:16px;outline:none;direction:ltr;text-align:center" />
+        </div>
+        <div style="background:#fff;border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(16,40,50,.06);display:flex;align-items:center;gap:14px">
+          <div style="width:58px;height:58px;border-radius:12px;background:#eef2f3;border:1.5px dashed #b9c6ca;display:flex;align-items:center;justify-content:center;flex:none;font-family:ui-monospace,Menlo,monospace;font-size:9px;color:#8a999f;text-align:center;line-height:1.2">QR</div>
+          <div style="flex:1"><div style="font-size:15px;font-weight:700;color:#16232a;margin-bottom:3px">סריקת קוד מהבקר</div><div style="font-size:13px;color:#6b7d86">פתיחת המצלמה וסריקת הקוד שעל המדבקה.</div></div>
+        </div>
+        <div style="background:#fff;border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+          <div style="font-size:15px;font-weight:700;color:#16232a;margin-bottom:9px">כתובת ברשת</div>
+          <input type="text" value="{{ discIp }}" onChange="{{ onDiscIp }}" placeholder="192.168.1.42" style="width:100%;height:50px;border-radius:14px;border:1.5px solid #d3dcdf;padding:0 14px;font-size:16px;outline:none;direction:ltr;text-align:center" />
+        </div>
+      </div>
+      <button onClick="{{ retryDiscovery }}" style="margin-top:12px;width:100%;height:50px;border:1.5px solid #cfe4e7;border-radius:14px;background:#f4fbfc;color:#0b6f7c;font-size:15.5px;font-weight:700;cursor:pointer">חיפוש אוטומטי נוסף</button>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ setupStepIs5 }}" hint-placeholder-val="{{ false }}">
+    <div>
+      <div style="background:#fff;border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+        <label style="display:block;font-size:14px;font-weight:600;color:#3f5158;margin-bottom:7px">שם המערכת</label>
+        <input type="text" value="{{ newName }}" onChange="{{ onNewName }}" placeholder="למשל: גינה קדמית" style="width:100%;height:52px;border-radius:14px;border:1.5px solid {{ newNameBd }};padding:0 14px;font-size:16px;outline:none" />
+        <label style="display:block;font-size:14px;font-weight:600;color:#3f5158;margin:16px 0 7px">מקום (לא חובה)</label>
+        <input type="text" value="{{ newLoc }}" onChange="{{ onNewLoc }}" placeholder="למשל: חצר קדמית" style="width:100%;height:52px;border-radius:14px;border:1.5px solid #d3dcdf;padding:0 14px;font-size:16px;outline:none" />
+      </div>
+      <div style="background:#fff;border-radius:18px;padding:16px;margin-top:12px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+        <div style="font-size:14px;font-weight:600;color:#3f5158;margin-bottom:10px">שמות השסתומים</div>
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <sc-for list="{{ newValves }}" as="v" hint-placeholder-count="3">
+            <input type="text" value="{{ v.name }}" onChange="{{ v.onChange }}" placeholder="{{ v.ph }}" style="width:100%;height:48px;border-radius:13px;border:1.5px solid #d3dcdf;padding:0 14px;font-size:15.5px;outline:none" />
+          </sc-for>
+        </div>
+        <div style="font-size:12.5px;color:#8a999f;margin-top:10px">כל מערכת שולטת בשלושה שסתומים. אפשר לשנות את השמות גם אחר כך.</div>
+      </div>
+      <button onClick="{{ testNew }}" style="margin-top:12px;width:100%;height:50px;border:1.5px solid #cfe4e7;border-radius:14px;background:#f4fbfc;color:#0b6f7c;font-size:15.5px;font-weight:700;cursor:pointer">בדיקת חיבור</button>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ setupStepIs6 }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 0 8px;animation:pop .3s ease">
+      <div style="width:78px;height:78px;border-radius:50%;background:#e6f4ec;display:flex;align-items:center;justify-content:center"><span style="font-size:34px;color:#1f9254;font-weight:700;line-height:1">✓</span></div>
+      <span style="font-size:18px;font-weight:700;color:#16232a;text-align:center">מערכת ההשקיה מחוברת ומוכנה</span>
+      <span style="font-size:14.5px;color:#6b7d86;text-align:center;line-height:1.55">האפליקציה מדברת עם הבקר ישירות ברשת הביתית, בלי אינטרנט ובלי שירות חיצוני. התזמונים יישמרו על הבקר ויפעלו גם כשהאפליקציה סגורה.</span>
+    </div>
+    </sc-if>
+
+    <div style="flex:1;min-height:20px"></div>
+    <button onClick="{{ setupNext }}" style="height:56px;width:100%;border:0;border-radius:16px;background:{{ setupCtaBg }};color:#fff;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(14,139,155,.22)">{{ setupCta }}</button>
+  </div>
+  </sc-if>
+
+  <!-- ══ HOME OVERVIEW ══ -->
+  <sc-if value="{{ isHome }}" hint-placeholder-val="{{ false }}">
+  <div class="sc" style="height:722px;overflow-y:auto;padding:6px 20px 24px">
+    <div style="padding:6px 4px 16px">
+      <div style="font-size:13px;color:#8a999f;margin-bottom:2px">יום ראשון, 23.8.2026</div>
+      <h1 style="margin:0;font-size:25px;font-weight:700;color:#16232a">ההשקיה שלי</h1>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9px">
+      <div style="background:#fff;border-radius:18px;padding:14px 12px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+        <div style="display:flex;align-items:center;gap:5px;margin-bottom:6px"><span style="width:7px;height:7px;border-radius:50%;background:#1f9254"></span><span style="font-size:11.5px;font-weight:700;color:#8a999f">מחוברות</span></div>
+        <div style="font-size:26px;font-weight:700;color:#16232a;line-height:1">{{ nConnected }}</div>
+      </div>
+      <div style="background:#fff;border-radius:18px;padding:14px 12px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+        <div style="display:flex;align-items:center;gap:5px;margin-bottom:6px"><span style="width:7px;height:7px;border-radius:50%;background:#8a999f"></span><span style="font-size:11.5px;font-weight:700;color:#8a999f">מנותקות</span></div>
+        <div style="font-size:26px;font-weight:700;color:#16232a;line-height:1">{{ nDown }}</div>
+      </div>
+      <div style="background:#fff;border-radius:18px;padding:14px 12px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+        <div style="display:flex;align-items:center;gap:5px;margin-bottom:6px"><span style="width:7px;height:7px;border-radius:50%;background:#0e8b9b"></span><span style="font-size:11.5px;font-weight:700;color:#8a999f">שסתומים פתוחים</span></div>
+        <div style="font-size:26px;font-weight:700;color:#16232a;line-height:1">{{ nOpen }}</div>
+      </div>
+    </div>
+
+    <sc-if value="{{ hasWarnings }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
+      <sc-for list="{{ warnings }}" as="w" hint-placeholder-count="1">
+        <div style="display:flex;gap:11px;padding:14px;background:{{ w.bg }};border-radius:16px">
+          <span style="width:20px;height:20px;border-radius:50%;background:{{ w.dot }};color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px">!</span>
+          <div style="flex:1">
+            <div style="font-size:14px;font-weight:700;color:{{ w.fg }};margin-bottom:3px">{{ w.title }}</div>
+            <div style="font-size:13.5px;line-height:1.5;color:{{ w.fg }}">{{ w.body }}</div>
+            <button onClick="{{ w.action }}" style="margin-top:10px;height:44px;padding:0 16px;border:0;border-radius:12px;background:{{ w.dot }};color:#fff;font-size:14.5px;font-weight:700;cursor:pointer">{{ w.cta }}</button>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ hasActive }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fff;border-radius:22px;padding:18px;margin-top:14px;box-shadow:0 1px 2px rgba(16,40,50,.06),0 8px 22px rgba(16,40,50,.05)">
+      <div style="font-size:13px;font-weight:700;color:#8a999f;margin-bottom:14px">משקה כרגע</div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <sc-for list="{{ activeValves }}" as="a" hint-placeholder-count="1">
+          <div style="display:flex;align-items:center;gap:12px">
+            <span style="width:10px;height:10px;border-radius:50%;background:#0e8b9b;flex:none"></span>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:16px;font-weight:700;color:#16232a">{{ a.valveName }}</div>
+              <div style="font-size:13px;color:#6b7d86">{{ a.sysName }} · פקודת פתיחה נשלחה ב־{{ a.at }}</div>
+            </div>
+            <button onClick="{{ a.close }}" style="height:44px;padding:0 15px;border:1.5px solid #dde5e7;border-radius:12px;background:#fff;font-size:14.5px;font-weight:700;color:#3f5158;cursor:pointer;flex:none">סגירה</button>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    </sc-if>
+
+    <div style="background:#fff;border-radius:22px;padding:18px;margin-top:14px;box-shadow:0 1px 2px rgba(16,40,50,.06),0 8px 22px rgba(16,40,50,.05)">
+      <div style="font-size:13px;font-weight:700;color:#8a999f;margin-bottom:12px">ההשקיה הבאה</div>
+      <sc-if value="{{ hasNext }}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;align-items:center;gap:14px">
+        <div style="width:56px;height:56px;border-radius:16px;background:#e2f2f4;display:flex;align-items:center;justify-content:center;flex:none;font-size:16px;font-weight:700;color:#0b6f7c">{{ nextTime }}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:16.5px;font-weight:700;color:#16232a;margin-bottom:3px">{{ nextName }}</div>
+          <div style="font-size:13.5px;line-height:1.4;color:#6b7d86">{{ nextWhen }}</div>
+        </div>
+      </div>
+      </sc-if>
+      <sc-if value="{{ noNext }}" hint-placeholder-val="{{ false }}">
+        <div style="font-size:14.5px;color:#6b7d86;line-height:1.5">אין תזמון פעיל. ההשקיה תפעל רק בהפעלה ידנית.</div>
+      </sc-if>
+      <button onClick="{{ goNewSchedule }}" style="margin-top:16px;width:100%;height:50px;border:1.5px solid #cfe4e7;border-radius:15px;background:#f4fbfc;color:#0b6f7c;font-size:15.5px;font-weight:700;cursor:pointer">הוספת תזמון</button>
+    </div>
+
+    <div style="display:flex;align-items:baseline;justify-content:space-between;padding:22px 4px 12px">
+      <span style="font-size:17px;font-weight:700;color:#16232a">מערכות ההשקיה</span>
+      <button onClick="{{ navSystems }}" style="border:0;background:transparent;font-size:14px;font-weight:700;color:#0e8b9b;cursor:pointer;min-height:44px">לכל המערכות</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <sc-for list="{{ systemsBrief }}" as="s" hint-placeholder-count="2">
+        <button onClick="{{ s.open }}" style="display:flex;align-items:center;gap:12px;width:100%;padding:15px 16px;background:#fff;border:0;border-radius:18px;box-shadow:0 1px 2px rgba(16,40,50,.06);cursor:pointer;text-align:right">
+          <div style="flex:1;min-width:0">
+            <div style="font-size:16px;font-weight:700;color:#16232a;margin-bottom:4px">{{ s.name }}</div>
+            <div style="display:flex;align-items:center;gap:7px"><span style="width:7px;height:7px;border-radius:50%;background:{{ s.dot }}"></span><span style="font-size:13px;color:{{ s.fg }}">{{ s.statusLabel }}</span><span style="font-size:13px;color:#8a999f">· {{ s.activity }}</span></div>
+          </div>
+          <span style="font-size:20px;color:#b9c6ca;flex:none">‹</span>
+        </button>
+      </sc-for>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ══ SYSTEMS LIST ══ -->
+  <sc-if value="{{ isSystems }}" hint-placeholder-val="{{ false }}">
+  <div class="sc" style="height:722px;overflow-y:auto;padding:6px 20px 24px">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 4px 16px">
+      <h1 style="margin:0;font-size:24px;font-weight:700;color:#16232a">מערכות השקיה</h1>
+      <button onClick="{{ startSetup }}" style="height:44px;padding:0 15px;border:0;border-radius:14px;background:#0e8b9b;color:#fff;font-size:14.5px;font-weight:700;cursor:pointer">הוספה</button>
+    </div>
+
+    <sc-if value="{{ noSystems }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;align-items:center;padding:70px 20px 0;text-align:center">
+      <div style="width:84px;height:84px;border-radius:28px;background:#e8eef0;display:flex;align-items:center;justify-content:center"><div style="width:34px;height:34px;border-radius:10px;border:3.5px solid #a9b9be"></div></div>
+      <div style="font-size:19px;font-weight:700;color:#16232a;margin:20px 0 8px">עדיין לא חוברה מערכת השקיה</div>
+      <div style="font-size:14.5px;line-height:1.55;color:#6b7d86;max-width:250px">חברו בקר חדש לרשת הביתית כדי להתחיל לשלוט בשסתומים ולתזמן השקיות.</div>
+      <button onClick="{{ startSetup }}" style="margin-top:26px;height:54px;padding:0 26px;border:0;border-radius:16px;background:#0e8b9b;color:#fff;font-size:16.5px;font-weight:700;cursor:pointer">חיבור מערכת ראשונה</button>
+    </div>
+    </sc-if>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <sc-for list="{{ systemCards }}" as="s" hint-placeholder-count="2">
+        <div style="background:#fff;border-radius:20px;padding:16px;box-shadow:0 1px 2px rgba(16,40,50,.06),0 8px 20px rgba(16,40,50,.045)">
+          <div style="display:flex;align-items:flex-start;gap:10px">
+            <div style="flex:1;min-width:0">
+              <div style="font-size:18px;font-weight:700;color:#16232a;margin-bottom:3px">{{ s.name }}</div>
+              <div style="font-size:13.5px;color:#8a999f">{{ s.location }}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;background:{{ s.bg }};flex:none">
+              <span style="width:7px;height:7px;border-radius:50%;background:{{ s.dot }}"></span>
+              <span style="font-size:12.5px;font-weight:700;color:{{ s.fg }}">{{ s.statusLabel }}</span>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px;margin-top:14px;padding:13px 0;border-top:1px solid #eef2f3;border-bottom:1px solid #eef2f3">
+            <div style="display:flex;gap:10px"><span style="flex:1;font-size:13.5px;color:#8a999f">שסתומים</span><span style="font-size:13.5px;font-weight:600;color:#16232a">3</span></div>
+            <div style="display:flex;gap:10px"><span style="flex:1;font-size:13.5px;color:#8a999f">מה קורה כרגע</span><span style="font-size:13.5px;font-weight:600;color:#16232a">{{ s.activity }}</span></div>
+            <div style="display:flex;gap:10px"><span style="flex:1;font-size:13.5px;color:#8a999f">ההשקיה הבאה</span><span style="font-size:13.5px;font-weight:600;color:#16232a;text-align:left">{{ s.nextLabel }}</span></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:14px">
+            <button onClick="{{ s.open }}" style="flex:1;height:48px;border:0;border-radius:14px;background:#0e8b9b;color:#fff;font-size:15.5px;font-weight:700;cursor:pointer">פתיחת הבקרה</button>
+            <button onClick="{{ s.edit }}" style="height:48px;padding:0 15px;border:1.5px solid #dde5e7;border-radius:14px;background:#fff;font-size:14.5px;font-weight:600;color:#3f5158;cursor:pointer">עריכה</button>
+            <button onClick="{{ s.del }}" style="width:48px;height:48px;border:1.5px solid #f0cfcd;border-radius:14px;background:#fff;font-size:14px;font-weight:700;color:#c8362f;cursor:pointer">מחיקה</button>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ══ SYSTEM DETAIL ══ -->
+  <sc-if value="{{ isSystem }}" hint-placeholder-val="{{ false }}">
+  <div class="sc" style="height:722px;overflow-y:auto;padding:0 20px 24px">
+    <div style="display:flex;align-items:center;gap:4px;height:52px;position:sticky;top:0;background:#f4f7f8;z-index:3">
+      <button onClick="{{ navSystems }}" style="width:44px;height:44px;border:0;background:transparent;font-size:22px;color:#3f5158;cursor:pointer">→</button>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:17px;font-weight:700;color:#16232a">{{ curName }}</div>
+        <div style="font-size:12.5px;color:#8a999f">{{ curLocation }}</div>
+      </div>
+      <button onClick="{{ editCur }}" style="height:44px;padding:0 12px;border:0;background:transparent;font-size:14.5px;font-weight:700;color:#0e8b9b;cursor:pointer">עריכה</button>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:{{ curBg }};border-radius:16px">
+      <span style="width:9px;height:9px;border-radius:50%;background:{{ curDot }};flex:none"></span>
+      <span style="flex:1;font-size:14.5px;font-weight:700;color:{{ curFg }}">{{ curStatusLabel }}</span>
+      <sc-if value="{{ curShowRetry }}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{ retryCur }}" style="height:40px;padding:0 13px;border:0;border-radius:11px;background:#fff;font-size:13.5px;font-weight:700;color:{{ curFg }};cursor:pointer">נסו שוב</button>
+      </sc-if>
+    </div>
+    <div style="font-size:13px;line-height:1.5;color:#8a999f;padding:10px 4px 0">{{ curStatusNote }}</div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;margin-top:16px">
+      <sc-for list="{{ valveCards }}" as="v" hint-placeholder-count="3">
+        <div style="background:#fff;border-radius:20px;padding:16px;box-shadow:0 1px 2px rgba(16,40,50,.06),0 8px 20px rgba(16,40,50,.045);opacity:{{ v.op }}">
+          <div style="display:flex;align-items:flex-start;gap:10px">
+            <div style="flex:1;min-width:0">
+              <div style="font-size:17.5px;font-weight:700;color:#16232a;margin-bottom:6px">{{ v.name }}</div>
+              <div style="display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:999px;background:{{ v.chipBg }};align-self:flex-start;width:fit-content">
+                <sc-if value="{{ v.busy }}" hint-placeholder-val="{{ false }}">
+                  <span style="width:12px;height:12px;border-radius:50%;border:2px solid rgba(0,0,0,.12);border-top-color:{{ v.chipFg }};animation:spin .8s linear infinite;display:block"></span>
+                </sc-if>
+                <sc-if value="{{ v.idle }}" hint-placeholder-val="{{ true }}">
+                  <span style="width:7px;height:7px;border-radius:50%;background:{{ v.chipFg }};display:block"></span>
+                </sc-if>
+                <span style="font-size:12.5px;font-weight:700;color:{{ v.chipFg }}">{{ v.stateLabel }}</span>
+              </div>
+            </div>
+            <button onClick="{{ v.rename }}" style="height:40px;padding:0 11px;border:1.5px solid #dde5e7;border-radius:11px;background:#fff;font-size:13px;font-weight:600;color:#6b7d86;cursor:pointer;flex:none">שינוי שם</button>
+          </div>
+
+          <div style="display:flex;gap:9px;margin-top:14px">
+            <button onClick="{{ v.open }}" disabled="{{ v.openDis }}" style="flex:1;height:56px;border:2px solid {{ v.openBd }};border-radius:15px;background:{{ v.openBg }};color:{{ v.openFg }};font-size:16.5px;font-weight:700;cursor:{{ v.openCur }};display:flex;align-items:center;justify-content:center;gap:8px">
+              <span style="width:16px;height:16px;border-radius:50%;border:2.5px solid currentColor;display:block"></span>
+              {{ v.openLabel }}
+            </button>
+            <button onClick="{{ v.close }}" disabled="{{ v.closeDis }}" style="flex:1;height:56px;border:2px solid {{ v.closeBd }};border-radius:15px;background:{{ v.closeBg }};color:{{ v.closeFg }};font-size:16.5px;font-weight:700;cursor:{{ v.closeCur }};display:flex;align-items:center;justify-content:center;gap:8px">
+              <span style="width:16px;height:16px;border-radius:4px;background:currentColor;display:block"></span>
+              {{ v.closeLabel }}
+            </button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:14px;padding-top:13px;border-top:1px solid #eef2f3">
+            <div style="font-size:13px;color:#6b7d86">{{ v.lastLine }}</div>
+            <div style="font-size:13px;color:#6b7d86">{{ v.schedLine }}</div>
+            <div style="font-size:12.5px;color:#a4b1b6">מצב השסתום אינו מאומת פיזית — לבקר אין חיישן מיקום.</div>
+          </div>
+
+          <sc-if value="{{ v.err }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px 13px;background:#fbeceb;border-radius:14px">
+            <span style="width:19px;height:19px;border-radius:50%;background:#c8362f;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">!</span>
+            <span style="flex:1;font-size:13.5px;line-height:1.45;color:#8d2b26">הבקר לא אישר את הפקודה. המצב בשדה אינו ידוע.</span>
+            <button onClick="{{ v.retry }}" style="height:40px;padding:0 12px;border:0;border-radius:11px;background:#c8362f;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;flex:none">שליחה חוזרת</button>
+          </div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+
+    <button onClick="{{ goNewScheduleForCur }}" style="margin-top:14px;width:100%;height:52px;border:1.5px solid #cfe4e7;border-radius:16px;background:#f4fbfc;color:#0b6f7c;font-size:15.5px;font-weight:700;cursor:pointer">תזמון חדש למערכת הזו</button>
+    <div style="font-size:12.5px;line-height:1.55;color:#8a999f;padding:14px 4px 0">כדי למנוע נזק, האפליקציה והבקר לא מפעילים יחד את מוצא הפתיחה ומוצא הסגירה של אותו שסתום. בזמן ביצוע פקודה שני הלחצנים ננעלים עד לאישור הבקר.</div>
+  </div>
+  </sc-if>
+
+  <!-- ══ SYSTEM EDIT ══ -->
+  <sc-if value="{{ isSysEdit }}" hint-placeholder-val="{{ false }}">
+  <div class="sc" style="height:798px;overflow-y:auto;padding:0 20px 30px">
+    <div style="display:flex;align-items:center;gap:4px;height:52px;position:sticky;top:0;background:#f4f7f8;z-index:3">
+      <button onClick="{{ sysEditBack }}" style="width:44px;height:44px;border:0;background:transparent;font-size:22px;color:#3f5158;cursor:pointer">→</button>
+      <h1 style="margin:0;font-size:19px;font-weight:700;color:#16232a">עריכת מערכת</h1>
+    </div>
+    <div style="background:#fff;border-radius:20px;padding:18px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+      <label style="display:block;font-size:14px;font-weight:600;color:#3f5158;margin-bottom:7px">שם המערכת</label>
+      <input type="text" value="{{ eName }}" onChange="{{ onEName }}" style="width:100%;height:52px;border-radius:14px;border:1.5px solid #d3dcdf;padding:0 14px;font-size:16px;outline:none" />
+      <label style="display:block;font-size:14px;font-weight:600;color:#3f5158;margin:16px 0 7px">מקום</label>
+      <input type="text" value="{{ eLoc }}" onChange="{{ onELoc }}" placeholder="לא חובה" style="width:100%;height:52px;border-radius:14px;border:1.5px solid #d3dcdf;padding:0 14px;font-size:16px;outline:none" />
+    </div>
+    <div style="background:#fff;border-radius:20px;padding:18px;margin-top:12px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+      <div style="font-size:14px;font-weight:600;color:#3f5158;margin-bottom:10px">שמות השסתומים</div>
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <sc-for list="{{ eValves }}" as="v" hint-placeholder-count="3">
+          <input type="text" value="{{ v.name }}" onChange="{{ v.onChange }}" style="width:100%;height:48px;border-radius:13px;border:1.5px solid #d3dcdf;padding:0 14px;font-size:15.5px;outline:none" />
+        </sc-for>
+      </div>
+    </div>
+    <div style="background:#fff;border-radius:20px;padding:18px;margin-top:12px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+      <div style="display:flex;align-items:center;gap:10px"><span style="flex:1;font-size:14.5px;color:#3f5158">כתובת ברשת</span><span dir="ltr" style="unicode-bidi:isolate;font-size:14.5px;font-weight:600;color:#16232a">{{ eIp }}</span></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:11px"><span style="flex:1;font-size:14.5px;color:#3f5158">דגם הבקר</span><span dir="ltr" style="unicode-bidi:isolate;font-size:14.5px;font-weight:600;color:#16232a">ESP32-C3</span></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:11px"><span style="flex:1;font-size:14.5px;color:#3f5158">גרסת תוכנת הבקר</span><span dir="ltr" style="unicode-bidi:isolate;font-size:14.5px;font-weight:600;color:#16232a">1.4.2</span></div>
+      <button onClick="{{ testCur }}" style="margin-top:14px;width:100%;height:50px;border:1.5px solid #cfe4e7;border-radius:14px;background:#f4fbfc;color:#0b6f7c;font-size:15.5px;font-weight:700;cursor:pointer">בדיקת חיבור</button>
+    </div>
+    <button onClick="{{ saveSysEdit }}" style="margin-top:16px;height:56px;width:100%;border:0;border-radius:16px;background:#0e8b9b;color:#fff;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(14,139,155,.26)">שמירת השינויים</button>
+    <div style="margin-top:26px;padding:18px;border-radius:20px;border:1.5px solid #f0cfcd;background:#fdf5f4">
+      <div style="font-size:13px;font-weight:700;color:#a8302a;margin-bottom:8px">אזור מסוכן</div>
+      <div style="font-size:14px;line-height:1.55;color:#8d2b26;margin-bottom:14px">איפוס הבקר ימחק ממנו את התזמונים ואת הגדרות הרשת, ויחזיר אותו למצב התקנה ראשונית. מחיקת המערכת מהאפליקציה תסיר גם את התזמונים שלה.</div>
+      <button onClick="{{ askResetCur }}" style="width:100%;height:50px;border:1.5px solid #d9645d;border-radius:14px;background:#fff;color:#a8302a;font-size:15.5px;font-weight:700;cursor:pointer">איפוס הבקר</button>
+      <button onClick="{{ askDeleteCur }}" style="margin-top:10px;width:100%;height:50px;border:0;border-radius:14px;background:#c8362f;color:#fff;font-size:15.5px;font-weight:700;cursor:pointer">מחיקת המערכת</button>
+    </div>
+    <div style="height:10px"></div>
+  </div>
+  </sc-if>
+
+  <!-- ══ SCHEDULES ══ -->
+  <sc-if value="{{ isList }}" hint-placeholder-val="{{ false }}">
+  <div class="sc" style="height:722px;overflow-y:auto;padding:6px 20px 24px">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 4px 16px">
+      <h1 style="margin:0;font-size:24px;font-weight:700;color:#16232a">תזמונים</h1>
+      <button onClick="{{ goNewSchedule }}" style="height:44px;padding:0 15px;border:0;border-radius:14px;background:#0e8b9b;color:#fff;font-size:14.5px;font-weight:700;cursor:pointer">תזמון חדש</button>
+    </div>
+
+    <sc-if value="{{ listEmpty }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;align-items:center;padding:76px 20px 0;text-align:center">
+      <div style="width:84px;height:84px;border-radius:28px;background:#e8eef0;display:flex;align-items:center;justify-content:center">
+        <div style="width:36px;height:36px;border-radius:50%;border:3.5px solid #a9b9be;position:relative"><span style="position:absolute;top:6px;right:15px;width:3px;height:11px;background:#a9b9be;border-radius:2px;display:block"></span></div>
+      </div>
+      <div style="font-size:19px;font-weight:700;color:#16232a;margin:20px 0 8px">עדיין לא נוצרו תזמונים</div>
+      <div style="font-size:14.5px;line-height:1.55;color:#6b7d86;max-width:255px">אפשר לקבוע איזה שסתום ייפתח, מתי, ולמשך כמה זמן. הבקר יבצע את התזמונים גם כשהאפליקציה סגורה.</div>
+      <button onClick="{{ goNewSchedule }}" style="margin-top:26px;height:54px;padding:0 26px;border:0;border-radius:16px;background:#0e8b9b;color:#fff;font-size:16.5px;font-weight:700;cursor:pointer">יצירת תזמון ראשון</button>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ listHas }}" hint-placeholder-val="{{ true }}">
+    <div>
+      <div style="font-size:13px;color:#8a999f;padding:0 4px 10px">מסודר לפי מועד ההשקיה הבא · {{ countLabel }}</div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <sc-for list="{{ items }}" as="s" hint-placeholder-count="4">
+          <div style="background:#fff;border-radius:20px;padding:16px;box-shadow:0 1px 2px rgba(16,40,50,.06),0 8px 20px rgba(16,40,50,.045);opacity:{{ s.op }}">
+            <div style="display:flex;align-items:flex-start;gap:12px">
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px">
+                  <span style="font-size:17px;font-weight:700;color:#16232a">{{ s.name }}</span>
+                  <span style="font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:8px;color:{{ s.pillFg }};background:{{ s.pillBg }}">{{ s.actionLabel }}</span>
+                </div>
+                <div style="font-size:13px;color:#6b7d86;margin-bottom:6px">{{ s.target }}</div>
+                <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:5px">
+                  <span dir="ltr" style="unicode-bidi:isolate;font-size:25px;font-weight:700;color:#16232a;letter-spacing:-.5px;font-variant-numeric:tabular-nums">{{ s.time }}</span>
+                  <span style="font-size:13.5px;color:#6b7d86">{{ s.recurLabel }}</span>
+                </div>
+                <div style="font-size:13px;color:#8a999f">{{ s.nextLabel }}</div>
+              </div>
+              <button onClick="{{ s.toggle }}" role="switch" style="flex:none;width:52px;height:32px;border:0;border-radius:999px;background:{{ s.trackBg }};position:relative;cursor:pointer;margin-top:2px">
+                <span style="position:absolute;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);right:{{ s.knob }}"></span>
+              </button>
+            </div>
+            <sc-if value="{{ s.unsynced }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;gap:9px;align-items:center;margin-top:12px;padding:11px 12px;background:#fdf1e2;border-radius:13px">
+              <span style="width:18px;height:18px;border-radius:50%;background:#c9720c;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">!</span>
+              <span style="font-size:13px;line-height:1.4;color:#8a5109">המערכת מנותקת — השינוי עדיין לא סונכרן לבקר ולא יפעל עד שהחיבור יחזור.</span>
+            </div>
+            </sc-if>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:13px;border-top:1px solid #eef2f3">
+              <span style="font-size:12.5px;font-weight:600;color:{{ s.stateFg }};flex:1">{{ s.stateLabel }}</span>
+              <button onClick="{{ s.edit }}" style="height:44px;padding:0 16px;border:1.5px solid #dde5e7;border-radius:12px;background:#fff;font-size:14.5px;font-weight:600;color:#3f5158;cursor:pointer">עריכה</button>
+              <button onClick="{{ s.menu }}" style="width:44px;height:44px;border:1.5px solid #dde5e7;border-radius:12px;background:#fff;font-size:18px;font-weight:700;color:#6b7d86;cursor:pointer;letter-spacing:1px">···</button>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="font-size:12.5px;line-height:1.55;color:#8a999f;padding:16px 4px 0">התזמונים נשמרים על הבקר של כל מערכת ומתבצעים גם כשהאפליקציה סגורה. כל בקר יכול לשמור עד 8 תזמונים.</div>
+    </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <!-- ══ SCHEDULE FORM ══ -->
+  <sc-if value="{{ isForm }}" hint-placeholder-val="{{ false }}">
+  <div class="sc" style="height:798px;overflow-y:auto;padding:0 20px 30px">
+    <div style="display:flex;align-items:center;gap:4px;height:52px;position:sticky;top:0;background:#f4f7f8;z-index:3">
+      <button onClick="{{ formBack }}" style="width:44px;height:44px;border:0;background:transparent;font-size:22px;color:#3f5158;cursor:pointer">→</button>
+      <h1 style="margin:0;font-size:19px;font-weight:700;color:#16232a">{{ formTitle }}</h1>
+    </div>
+
+    <div style="background:#fff;border-radius:20px;padding:18px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+      <div style="font-size:13px;font-weight:700;color:#8a999f;margin-bottom:14px">1 · מערכת ושסתומים</div>
+      <div style="font-size:14px;font-weight:600;color:#3f5158;margin-bottom:8px">מערכת ההשקיה</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <sc-for list="{{ sysOpts }}" as="o" hint-placeholder-count="2">
+          <button onClick="{{ o.pick }}" style="display:flex;align-items:center;gap:11px;width:100%;min-height:52px;padding:0 14px;border:1.5px solid {{ o.bd }};border-radius:14px;background:{{ o.bg }};cursor:pointer;text-align:right">
+            <span style="width:20px;height:20px;border-radius:50%;border:2px solid {{ o.dot }};display:flex;align-items:center;justify-content:center;flex:none"><span style="width:10px;height:10px;border-radius:50%;background:{{ o.fill }};display:block"></span></span>
+            <span style="flex:1;font-size:15.5px;font-weight:600;color:#16232a">{{ o.label }}</span>
+            <span style="font-size:12.5px;color:{{ o.statusFg }}">{{ o.statusLabel }}</span>
+          </button>
+        </sc-for>
+      </div>
+
+      <div style="font-size:14px;font-weight:600;color:#3f5158;margin:18px 0 8px">שסתומים (אחד או יותר)</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <sc-for list="{{ valveOpts }}" as="o" hint-placeholder-count="3">
+          <button onClick="{{ o.toggle }}" style="display:flex;align-items:center;gap:11px;width:100%;min-height:50px;padding:0 14px;border:1.5px solid {{ o.bd }};border-radius:14px;background:{{ o.bg }};cursor:pointer;text-align:right">
+            <span style="width:20px;height:20px;border-radius:6px;border:2px solid {{ o.dot }};background:{{ o.fill }};display:flex;align-items:center;justify-content:center;flex:none;color:#fff;font-size:13px;font-weight:700">{{ o.glyph }}</span>
+            <span style="font-size:15.5px;font-weight:600;color:#16232a">{{ o.label }}</span>
+          </button>
+        </sc-for>
+      </div>
+      <sc-if value="{{ errValves }}" hint-placeholder-val="{{ false }}">
+        <div style="font-size:13px;color:#c8362f;margin-top:8px;font-weight:600">יש לבחור לפחות שסתום אחד</div>
+      </sc-if>
+
+      <div style="font-size:14px;font-weight:600;color:#3f5158;margin:18px 0 8px">שם התזמון</div>
+      <input type="text" value="{{ f.name }}" onChange="{{ onName }}" placeholder="למשל: השקיית בוקר" style="width:100%;height:52px;border-radius:14px;border:1.5px solid {{ nameBd }};padding:0 14px;font-size:16px;outline:none" />
+      <sc-if value="{{ errName }}" hint-placeholder-val="{{ false }}">
+        <div style="font-size:13px;color:#c8362f;margin-top:7px;font-weight:600">יש להזין שם לתזמון</div>
+      </sc-if>
+    </div>
+
+    <div style="background:#fff;border-radius:20px;padding:18px;margin-top:12px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+      <div style="font-size:13px;font-weight:700;color:#8a999f;margin-bottom:14px">2 · הפעולה</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <sc-for list="{{ actionOpts }}" as="a" hint-placeholder-count="3">
+          <button onClick="{{ a.pick }}" style="display:flex;align-items:center;gap:11px;width:100%;min-height:50px;padding:0 14px;border:1.5px solid {{ a.bd }};border-radius:14px;background:{{ a.bg }};cursor:pointer;text-align:right">
+            <span style="width:20px;height:20px;border-radius:50%;border:2px solid {{ a.dot }};display:flex;align-items:center;justify-content:center;flex:none"><span style="width:10px;height:10px;border-radius:50%;background:{{ a.fill }};display:block"></span></span>
+            <span style="font-size:15.5px;font-weight:600;color:#16232a">{{ a.label }}</span>
+          </button>
+        </sc-for>
+      </div>
+      <sc-if value="{{ isTimed }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top:14px;padding:14px;background:#f4fbfc;border-radius:14px">
+        <div style="font-size:14px;font-weight:600;color:#3f5158;margin-bottom:10px">משך ההשקיה</div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <button onClick="{{ durMinus }}" style="width:46px;height:46px;border:1.5px solid #cfe4e7;border-radius:13px;background:#fff;font-size:22px;font-weight:700;color:#0b6f7c;cursor:pointer">−</button>
+          <div style="flex:1;text-align:center"><span dir="ltr" style="unicode-bidi:isolate;font-size:22px;font-weight:700;color:#16232a">{{ f.dur }}</span> <span style="font-size:15px;color:#3f5158">דקות</span></div>
+          <button onClick="{{ durPlus }}" style="width:46px;height:46px;border:1.5px solid #cfe4e7;border-radius:13px;background:#fff;font-size:22px;font-weight:700;color:#0b6f7c;cursor:pointer">+</button>
+        </div>
+        <div style="font-size:12.5px;color:#6b7d86;margin-top:9px">בסיום הזמן הבקר ישלח פקודת סגירה לשסתום.</div>
+      </div>
+      </sc-if>
+    </div>
+
+    <div style="background:#fff;border-radius:20px;padding:18px;margin-top:12px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+      <div style="font-size:13px;font-weight:700;color:#8a999f;margin-bottom:14px">3 · מועד וחזרה</div>
+      <label style="display:block;font-size:14px;font-weight:600;color:#3f5158;margin-bottom:7px">שעה</label>
+      <input type="time" value="{{ f.time }}" onChange="{{ onTime }}" style="width:100%;height:52px;border-radius:14px;border:1.5px solid {{ timeBd }};padding:0 14px;font-size:17px;outline:none;direction:ltr;text-align:center;font-variant-numeric:tabular-nums" />
+      <sc-if value="{{ errTime }}" hint-placeholder-val="{{ false }}">
+        <div style="font-size:13px;color:#c8362f;margin-top:7px;font-weight:600">יש לבחור שעה לביצוע התזמון</div>
+      </sc-if>
+
+      <div style="font-size:14px;font-weight:600;color:#3f5158;margin:18px 0 8px">תדירות</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <sc-for list="{{ recurOpts }}" as="r" hint-placeholder-count="5">
+          <button onClick="{{ r.pick }}" style="min-height:44px;padding:0 15px;border:1.5px solid {{ r.bd }};border-radius:999px;background:{{ r.bg }};color:{{ r.fg }};font-size:14.5px;font-weight:600;cursor:pointer">{{ r.label }}</button>
+        </sc-for>
+      </div>
+
+      <sc-if value="{{ isWeekly }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top:16px">
+        <div style="font-size:14px;font-weight:600;color:#3f5158;margin-bottom:9px">בימים</div>
+        <div style="display:flex;gap:6px">
+          <sc-for list="{{ dayOpts }}" as="d" hint-placeholder-count="7">
+            <button onClick="{{ d.toggle }}" style="flex:1;height:48px;border:1.5px solid {{ d.bd }};border-radius:14px;background:{{ d.bg }};color:{{ d.fg }};font-size:15px;font-weight:700;cursor:pointer">{{ d.label }}</button>
+          </sc-for>
+        </div>
+        <sc-if value="{{ errDays }}" hint-placeholder-val="{{ false }}">
+          <div style="font-size:13px;color:#c8362f;margin-top:8px;font-weight:600">יש לבחור לפחות יום אחד בשבוע</div>
+        </sc-if>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ isMonthly }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top:16px;display:flex;flex-direction:column;gap:8px">
+        <sc-for list="{{ monthOpts }}" as="m" hint-placeholder-count="3">
+          <button onClick="{{ m.pick }}" style="display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:0 14px;border:1.5px solid {{ m.bd }};border-radius:14px;background:{{ m.bg }};cursor:pointer;text-align:right">
+            <span style="width:18px;height:18px;border-radius:50%;border:2px solid {{ m.dot }};display:flex;align-items:center;justify-content:center;flex:none"><span style="width:8px;height:8px;border-radius:50%;background:{{ m.fill }};display:block"></span></span>
+            <span style="font-size:15px;font-weight:600;color:#16232a">{{ m.label }}</span>
+          </button>
+        </sc-for>
+        <sc-if value="{{ isMonthDay }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:#f4fbfc;border-radius:14px">
+          <span style="font-size:14.5px;color:#3f5158;flex:1">יום בחודש</span>
+          <button onClick="{{ mdMinus }}" style="width:44px;height:44px;border:1.5px solid #cfe4e7;border-radius:12px;background:#fff;font-size:20px;font-weight:700;color:#0b6f7c;cursor:pointer">−</button>
+          <span dir="ltr" style="unicode-bidi:isolate;min-width:30px;text-align:center;font-size:19px;font-weight:700;color:#16232a">{{ f.monthDay }}</span>
+          <button onClick="{{ mdPlus }}" style="width:44px;height:44px;border:1.5px solid #cfe4e7;border-radius:12px;background:#fff;font-size:20px;font-weight:700;color:#0b6f7c;cursor:pointer">+</button>
+        </div>
+        </sc-if>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ isCustom }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top:16px;padding:14px;background:#f4fbfc;border-radius:14px">
+        <div style="font-size:14px;font-weight:600;color:#3f5158;margin-bottom:10px">חזרה כל…</div>
+        <div style="display:flex;align-items:center;gap:9px">
+          <button onClick="{{ cnMinus }}" style="width:44px;height:44px;border:1.5px solid #cfe4e7;border-radius:12px;background:#fff;font-size:20px;font-weight:700;color:#0b6f7c;cursor:pointer">−</button>
+          <span dir="ltr" style="unicode-bidi:isolate;min-width:30px;text-align:center;font-size:20px;font-weight:700;color:#16232a">{{ f.customN }}</span>
+          <button onClick="{{ cnPlus }}" style="width:44px;height:44px;border:1.5px solid #cfe4e7;border-radius:12px;background:#fff;font-size:20px;font-weight:700;color:#0b6f7c;cursor:pointer">+</button>
+          <div style="flex:1;display:flex;gap:6px">
+            <sc-for list="{{ unitOpts }}" as="u" hint-placeholder-count="3">
+              <button onClick="{{ u.pick }}" style="flex:1;height:44px;border:1.5px solid {{ u.bd }};border-radius:12px;background:{{ u.bg }};color:{{ u.fg }};font-size:13.5px;font-weight:600;cursor:pointer">{{ u.label }}</button>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+    </div>
+
+    <div style="background:#fff;border-radius:20px;padding:18px;margin-top:12px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+      <div style="font-size:13px;font-weight:700;color:#8a999f;margin-bottom:14px">4 · תוקף</div>
+      <label style="display:block;font-size:14px;font-weight:600;color:#3f5158;margin-bottom:7px">תאריך התחלה</label>
+      <input type="date" value="{{ f.start }}" onChange="{{ onStart }}" style="width:100%;height:52px;border-radius:14px;border:1.5px solid #d3dcdf;padding:0 14px;font-size:16px;outline:none;direction:ltr" />
+      <div style="display:flex;align-items:center;gap:12px;margin-top:16px">
+        <span style="flex:1;font-size:15px;font-weight:600;color:#3f5158">בלי תאריך סיום</span>
+        <button onClick="{{ toggleNoEnd }}" role="switch" style="flex:none;width:52px;height:32px;border:0;border-radius:999px;background:{{ noEndTrack }};position:relative;cursor:pointer">
+          <span style="position:absolute;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);right:{{ noEndKnob }}"></span>
+        </button>
+      </div>
+      <sc-if value="{{ showEnd }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top:14px">
+        <label style="display:block;font-size:14px;font-weight:600;color:#3f5158;margin-bottom:7px">תאריך סיום</label>
+        <input type="date" value="{{ f.end }}" onChange="{{ onEnd }}" style="width:100%;height:52px;border-radius:14px;border:1.5px solid {{ endBd }};padding:0 14px;font-size:16px;outline:none;direction:ltr" />
+        <sc-if value="{{ errEnd }}" hint-placeholder-val="{{ false }}">
+          <div style="font-size:13px;color:#c8362f;margin-top:7px;font-weight:600">תאריך הסיום מוקדם מתאריך ההתחלה</div>
+        </sc-if>
+      </div>
+      </sc-if>
+    </div>
+
+    <div style="background:#e9f6f8;border-radius:20px;padding:16px 18px;margin-top:12px">
+      <div style="font-size:12.5px;font-weight:700;color:#0b6f7c;margin-bottom:7px">כך זה יעבוד</div>
+      <div style="font-size:15.5px;line-height:1.6;color:#0c3f47;text-wrap:pretty">{{ preview }}</div>
+    </div>
+
+    <sc-if value="{{ formSysOffline }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;gap:10px;margin-top:12px;padding:14px;background:#fdf1e2;border-radius:16px">
+      <span style="width:20px;height:20px;border-radius:50%;background:#c9720c;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px">!</span>
+      <span style="font-size:13.5px;line-height:1.5;color:#8a5109">המערכת שנבחרה מנותקת כרגע. אפשר לשמור את התזמון באפליקציה, אבל הוא יסונכרן לבקר ויתחיל לפעול רק כשהחיבור יחזור.</span>
+    </div>
+    </sc-if>
+
+    <button onClick="{{ saveForm }}" style="margin-top:16px;height:56px;width:100%;border:0;border-radius:16px;background:#0e8b9b;color:#fff;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(14,139,155,.26)">שמירת התזמון</button>
+    <button onClick="{{ formBack }}" style="margin-top:10px;height:52px;width:100%;border:1.5px solid #dde5e7;border-radius:16px;background:#fff;color:#3f5158;font-size:16px;font-weight:600;cursor:pointer">ביטול</button>
+  </div>
+  </sc-if>
+
+  <!-- ══ SETTINGS ══ -->
+  <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+  <div class="sc" style="height:722px;overflow-y:auto;padding:6px 20px 24px">
+    <h1 style="margin:0;padding:6px 4px 16px;font-size:24px;font-weight:700;color:#16232a">הגדרות</h1>
+
+    <div style="background:#fff;border-radius:20px;padding:18px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+      <div style="font-size:13px;font-weight:700;color:#8a999f;margin-bottom:12px">שעון וזמן</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="flex:1;font-size:15px;color:#3f5158">סנכרון שעוני הבקרים</span>
+        <span style="display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:{{ clockBg }}">
+          <span style="width:7px;height:7px;border-radius:50%;background:{{ clockDot }}"></span>
+          <span style="font-size:13px;font-weight:600;color:{{ clockFg }}">{{ clockLabel }}</span>
+        </span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:13px 0 0;border-top:1px solid #eef2f3;margin-top:13px">
+        <span style="flex:1;font-size:15px;color:#3f5158">אזור זמן</span>
+        <span style="font-size:15px;font-weight:600;color:#16232a">ישראל (שעון קיץ)</span>
+      </div>
+      <button onClick="{{ syncClock }}" style="margin-top:14px;width:100%;height:50px;border:1.5px solid #cfe4e7;border-radius:14px;background:#f4fbfc;color:#0b6f7c;font-size:15.5px;font-weight:700;cursor:pointer">סנכרון שעונים עכשיו</button>
+    </div>
+
+    <div style="background:#fff;border-radius:20px;padding:18px;margin-top:12px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+      <div style="font-size:13px;font-weight:700;color:#8a999f;margin-bottom:12px">מערכות</div>
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <sc-for list="{{ settingsSystems }}" as="s" hint-placeholder-count="2">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="flex:1;font-size:15px;color:#3f5158">{{ s.name }}</span>
+            <span style="display:flex;align-items:center;gap:6px"><span style="width:7px;height:7px;border-radius:50%;background:{{ s.dot }}"></span><span style="font-size:13px;font-weight:600;color:{{ s.fg }}">{{ s.statusLabel }}</span></span>
+          </div>
+        </sc-for>
+      </div>
+      <button onClick="{{ testAll }}" style="margin-top:14px;width:100%;height:50px;border:1.5px solid #cfe4e7;border-radius:14px;background:#f4fbfc;color:#0b6f7c;font-size:15.5px;font-weight:700;cursor:pointer">בדיקת חיבור לכל המערכות</button>
+    </div>
+
+    <div style="background:#fff;border-radius:20px;padding:18px;margin-top:12px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+      <button onClick="{{ toggleAdv }}" style="display:flex;align-items:center;width:100%;min-height:44px;border:0;background:transparent;padding:0;cursor:pointer;text-align:right">
+        <span style="flex:1;font-size:15px;font-weight:600;color:#3f5158">מידע מורחב</span>
+        <span style="font-size:14px;color:#6b7d86">{{ advChevron }}</span>
+      </button>
+      <sc-if value="{{ advOpen }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top:12px;padding-top:13px;border-top:1px solid #eef2f3;display:flex;flex-direction:column;gap:11px">
+        <div style="display:flex;gap:10px"><span style="flex:1;font-size:14.5px;color:#6b7d86">גרסת האפליקציה</span><span dir="ltr" style="unicode-bidi:isolate;font-size:14.5px;font-weight:600;color:#16232a">0.9.0</span></div>
+        <div style="display:flex;gap:10px"><span style="flex:1;font-size:14.5px;color:#6b7d86">דגם הבקרים</span><span dir="ltr" style="unicode-bidi:isolate;font-size:14.5px;font-weight:600;color:#16232a">ESP32-C3</span></div>
+        <div style="display:flex;gap:10px"><span style="flex:1;font-size:14.5px;color:#6b7d86">גרסת תוכנת הבקרים</span><span dir="ltr" style="unicode-bidi:isolate;font-size:14.5px;font-weight:600;color:#16232a">1.4.2</span></div>
+        <div style="display:flex;gap:10px"><span style="flex:1;font-size:14.5px;color:#6b7d86">רשת הוויי־פיי</span><span dir="ltr" style="unicode-bidi:isolate;font-size:14.5px;font-weight:600;color:#16232a">Beit-Levi</span></div>
+        <div style="display:flex;gap:10px"><span style="flex:1;font-size:14.5px;color:#6b7d86">תזמונים בשימוש</span><span style="font-size:14.5px;font-weight:600;color:#16232a">{{ countLabel }}</span></div>
+      </div>
+      </sc-if>
+    </div>
+
+    <button onClick="{{ doLogout }}" style="margin-top:12px;width:100%;height:54px;border:1.5px solid #dde5e7;border-radius:18px;background:#fff;color:#3f5158;font-size:16px;font-weight:600;cursor:pointer">יציאה מהחשבון</button>
+
+    <div style="margin-top:26px;padding:18px;border-radius:20px;border:1.5px solid #f0cfcd;background:#fdf5f4">
+      <div style="font-size:13px;font-weight:700;color:#a8302a;margin-bottom:8px">אזור מסוכן</div>
+      <div style="font-size:14px;line-height:1.55;color:#8d2b26;margin-bottom:14px">איפוס כל המערכות ימחק את כל התזמונים ואת הגדרות הרשת מכל הבקרים, ויחזיר אותם למצב התקנה ראשונית.</div>
+      <button onClick="{{ askResetAll }}" style="width:100%;height:50px;border:1.5px solid #d9645d;border-radius:14px;background:#fff;color:#a8302a;font-size:15.5px;font-weight:700;cursor:pointer">איפוס כל המערכות</button>
+    </div>
+    <div style="height:10px"></div>
+  </div>
+  </sc-if>
+
+  <!-- ══ NAV ══ -->
+  <sc-if value="{{ showNav }}" hint-placeholder-val="{{ false }}">
+  <div style="position:absolute;bottom:0;right:0;left:0;height:76px;background:rgba(255,255,255,.95);border-top:1px solid #e4eaec;display:flex;padding:0 4px 8px;z-index:6">
+    <button onClick="{{ navHome }}" style="flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;min-height:44px">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="{{ navHomeC }}" stroke-width="2" stroke-linejoin="round"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"></path></svg>
+      <span style="font-size:11px;font-weight:700;color:{{ navHomeC }}">בית</span>
+    </button>
+    <button onClick="{{ navSystems }}" style="flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;min-height:44px">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="{{ navSysC }}" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"></rect></svg>
+      <span style="font-size:11px;font-weight:700;color:{{ navSysC }}">מערכות</span>
+    </button>
+    <button onClick="{{ navList }}" style="flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;min-height:44px">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="{{ navListC }}" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>
+      <span style="font-size:11px;font-weight:700;color:{{ navListC }}">תזמונים</span>
+    </button>
+    <button onClick="{{ navSettings }}" style="flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;min-height:44px">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="{{ navSetC }}" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M4 16h16"></path><circle cx="9" cy="8" r="2.4" fill="#fff"></circle><circle cx="15" cy="16" r="2.4" fill="#fff"></circle></svg>
+      <span style="font-size:11px;font-weight:700;color:{{ navSetC }}">הגדרות</span>
+    </button>
+  </div>
+  </sc-if>
+
+  <!-- ══ TOAST ══ -->
+  <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+  <div style="position:absolute;bottom:{{ toastBottom }};right:16px;left:16px;z-index:8;animation:rise .22s ease">
+    <div style="display:flex;align-items:center;gap:11px;padding:14px 16px;border-radius:16px;background:{{ toastBg }};box-shadow:0 8px 24px rgba(16,40,50,.18)">
+      <sc-if value="{{ toastSpin }}" hint-placeholder-val="{{ false }}">
+        <span style="width:20px;height:20px;border-radius:50%;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;animation:spin .8s linear infinite;flex:none"></span>
+      </sc-if>
+      <sc-if value="{{ toastGlyphShow }}" hint-placeholder-val="{{ false }}">
+        <span style="width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">{{ toastGlyph }}</span>
+      </sc-if>
+      <span style="flex:1;font-size:14.5px;line-height:1.45;font-weight:600;color:#fff">{{ toastText }}</span>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ══ SHEET ══ -->
+  <sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ false }}">
+  <div style="position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:flex-end">
+    <div onClick="{{ closeSheet }}" style="position:absolute;inset:0;background:rgba(11,26,32,.4)"></div>
+    <div style="position:relative;background:#fff;border-radius:26px 26px 0 0;padding:10px 16px 22px;animation:rise .22s ease">
+      <div style="width:40px;height:4px;border-radius:2px;background:#dde5e7;margin:0 auto 14px"></div>
+      <div style="font-size:16px;font-weight:700;color:#16232a;padding:0 4px 12px">{{ sheetName }}</div>
+      <button onClick="{{ duplicateS }}" style="display:flex;align-items:center;width:100%;min-height:54px;border:0;background:transparent;font-size:16px;font-weight:600;color:#16232a;cursor:pointer;padding:0 4px;text-align:right">שכפול התזמון</button>
+      <button onClick="{{ askDelete }}" style="display:flex;align-items:center;width:100%;min-height:54px;border:0;background:transparent;font-size:16px;font-weight:600;color:#c8362f;cursor:pointer;padding:0 4px;text-align:right">מחיקת התזמון</button>
+      <button onClick="{{ closeSheet }}" style="margin-top:8px;width:100%;height:52px;border:1.5px solid #dde5e7;border-radius:16px;background:#fff;font-size:16px;font-weight:600;color:#3f5158;cursor:pointer">ביטול</button>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ══ DIALOG ══ -->
+  <sc-if value="{{ dlgOpen }}" hint-placeholder-val="{{ false }}">
+  <div style="position:absolute;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;padding:24px">
+    <div onClick="{{ dlgCancel }}" style="position:absolute;inset:0;background:rgba(11,26,32,.44)"></div>
+    <div style="position:relative;width:100%;background:#fff;border-radius:24px;padding:22px;animation:pop .2s ease;box-shadow:0 20px 50px rgba(11,26,32,.3)">
+      <div style="font-size:19px;font-weight:700;color:#16232a;margin-bottom:9px;text-wrap:pretty">{{ dlgTitle }}</div>
+      <div style="font-size:14.5px;line-height:1.6;color:#6b7d86;margin-bottom:18px;text-wrap:pretty">{{ dlgBody }}</div>
+      <sc-if value="{{ dlgHasInput }}" hint-placeholder-val="{{ false }}">
+        <input type="text" value="{{ dlgInput }}" onChange="{{ onDlgInput }}" style="width:100%;height:52px;border-radius:14px;border:1.5px solid #d3dcdf;padding:0 14px;font-size:16px;outline:none;margin-bottom:18px" />
+      </sc-if>
+      <div style="display:flex;gap:10px">
+        <button onClick="{{ dlgCancel }}" style="flex:1;height:52px;border:1.5px solid #dde5e7;border-radius:15px;background:#fff;font-size:16px;font-weight:700;color:#3f5158;cursor:pointer">{{ dlgCancelLabel }}</button>
+        <button onClick="{{ dlgConfirm }}" style="flex:1;height:52px;border:0;border-radius:15px;background:{{ dlgOkBg }};font-size:16px;font-weight:700;color:#fff;cursor:pointer">{{ dlgOkLabel }}</button>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+</div>
+
+<div dir="rtl" style="width:266px;flex:none;margin-top:10px">
+  <div style="font-size:12px;font-weight:700;color:#7c8c93;letter-spacing:.06em;margin-bottom:10px">לוח הדגמה</div>
+  <div style="background:#fff;border-radius:16px;padding:15px;box-shadow:0 1px 2px rgba(16,40,50,.06)">
+    <div style="font-size:13px;line-height:1.65;color:#5d6f76">כניסה בסיסמה 1234. מסלול מלא: בית ← מערכות ← בקרת שסתומים ← תזמון חדש ← שמירה ← עריכה ← השבתה ← מחיקה.</div>
+    <div style="font-size:12px;font-weight:700;color:#7c8c93;margin:16px 0 8px">מצבי חיבור של ״גינה קדמית״</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      <sc-for list="{{ demoStatuses }}" as="d" hint-placeholder-count="6">
+        <button onClick="{{ d.set }}" style="min-height:36px;padding:0 11px;border:1.5px solid {{ d.bd }};border-radius:10px;background:{{ d.bg }};color:{{ d.fg }};font-size:12.5px;font-weight:600;cursor:pointer">{{ d.label }}</button>
+      </sc-for>
+    </div>
+    <div style="font-size:12px;font-weight:700;color:#7c8c93;margin:16px 0 8px">תרחישים</div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <button onClick="{{ demoRestore }}" style="min-height:36px;border:1.5px solid #dde5e7;border-radius:10px;background:#fff;font-size:12.5px;font-weight:600;color:#3f5158;cursor:pointer">חיבור חזר בהצלחה</button>
+      <button onClick="{{ demoDiscFail }}" style="min-height:36px;border:1.5px solid #dde5e7;border-radius:10px;background:{{ discFailBg }};font-size:12.5px;font-weight:600;color:{{ discFailFg }};cursor:pointer">כשל באיתור הבקר באשף</button>
+      <button onClick="{{ demoValveErr }}" style="min-height:36px;border:1.5px solid #dde5e7;border-radius:10px;background:#fff;font-size:12.5px;font-weight:600;color:#3f5158;cursor:pointer">שגיאת שסתום</button>
+      <button onClick="{{ demoClearSched }}" style="min-height:36px;border:1.5px solid #dde5e7;border-radius:10px;background:#fff;font-size:12.5px;font-weight:600;color:#3f5158;cursor:pointer">מסך תזמונים ריק</button>
+      <button onClick="{{ demoClearSys }}" style="min-height:36px;border:1.5px solid #dde5e7;border-radius:10px;background:#fff;font-size:12.5px;font-weight:600;color:#3f5158;cursor:pointer">בלי מערכות כלל</button>
+      <button onClick="{{ demoReset }}" style="min-height:36px;border:1.5px solid #dde5e7;border-radius:10px;background:#fff;font-size:12.5px;font-weight:600;color:#3f5158;cursor:pointer">איפוס ההדגמה</button>
+    </div>
+    <div style="font-size:12px;line-height:1.6;color:#8a999f;margin-top:14px">אזהרת התנגשות: שמרו תזמון בשעה 22:00 באותה מערכת. שגיאת סיסמת וויי־פיי באשף: הזינו סיסמה קצרה משלושה תווים.</div>
+  </div>
+</div>
+
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:720,&quot;height&quot;:900}}">
+const DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const P = '#0e8b9b', PD = '#0b6f7c';
+const ST = {
+  connected: { label: 'מחוברת', bg: '#e6f4ec', dot: '#1f9254', fg: '#166b3e' },
+  connecting: { label: 'מתחברת', bg: '#fdf1e2', dot: '#c9720c', fg: '#8a5109' },
+  disconnected: { label: 'מנותקת', bg: '#eaeef0', dot: '#8a999f', fg: '#4a5b64' },
+  notfound: { label: 'המערכת לא נמצאה ברשת', bg: '#fdf1e2', dot: '#c9720c', fg: '#8a5109' },
+  wrongpw: { label: 'סיסמת הוויי־פיי שגויה', bg: '#fbeceb', dot: '#c8362f', fg: '#8d2b26' },
+  othernet: { label: 'הטלפון לא באותה רשת', bg: '#fdf1e2', dot: '#c9720c', fg: '#8a5109' }
+};
+const NOTES = {
+  connected: 'הטלפון מדבר עם הבקר ישירות ברשת הביתית.',
+  connecting: 'מנסים ליצור קשר עם הבקר. זה עשוי לקחת כמה שניות.',
+  disconnected: 'המידע שמוצג הוא האחרון שהתקבל ב־20:41 וייתכן שאינו מעודכן.',
+  notfound: 'הבקר לא נמצא בסריקת הרשת. אפשר לאתר אותו לפי קוד המכשיר או הכתובת ברשת.',
+  wrongpw: 'הבקר דחה את סיסמת הרשת. יש להריץ מחדש את אשף החיבור.',
+  othernet: 'הטלפון מחובר לרשת אחרת. התחברו לרשת הביתית שבה נמצא הבקר.'
+};
+
+function pad(n){ return n < 10 ? '0' + n : '' + n; }
+function addDays(d, n){ const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function fmtD(d){ return d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear(); }
+function fmtT(d){ return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function parseISO(s){ const p = String(s || '2026-08-23').split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function joinHe(a){ return a.length === 1 ? a[0] : a.slice(0, -1).join(', ') + ' ו' + a[a.length - 1]; }
+
+class Component extends DCLogic {
+  state = {
+    screen: 'login', pw: '', showPw: false, pwErr: null,
+    systems: this.seedSystems(),
+    schedules: this.seedSchedules(),
+    curSys: 1, nextSysId: 3, nextSchedId: 9,
+    setupStep: 0, setupSsid: 'Beit-Levi', setupPw: '', setupPwErr: false,
+    progDone: 1, discFail: false,
+    discCode: '', discIp: '',
+    newName: '', newLoc: '', newValves: ['', '', ''], newNameErr: false,
+    edit: null,
+    form: null, formSnap: null, errors: {},
+    pending: {}, valveErr: {},
+    dlg: null, dlgInput: '', sheet: null, toast: null,
+    advOpen: false, clockSynced: true
+  };
+
+  now(){ return new Date(2026, 7, 23, 21, 14); }
+
+  seedSystems(){
+    return [
+      { id: 1, name: 'גינה קדמית', location: 'חצר קדמית', ip: '192.168.1.42', status: 'connected',
+        valves: [
+          { id: 1, name: 'ערוגות ורדים', last: 'open', at: '20:58' },
+          { id: 2, name: 'עצי פרי', last: 'close', at: '18:00' },
+          { id: 3, name: 'דשא קדמי', last: null, at: '' }
+        ] },
+      { id: 2, name: 'גינה אחורית', location: 'חצר אחורית', ip: '192.168.1.57', status: 'disconnected',
+        valves: [
+          { id: 1, name: 'שסתום 1', last: 'close', at: '19:30' },
+          { id: 2, name: 'שסתום 2', last: 'close', at: '19:30' },
+          { id: 3, name: 'שסתום 3', last: null, at: '' }
+        ] }
+    ];
+  }
+
+  seedSchedules(){
+    const base = { monthMode: 'day', monthDay: 1, customN: 3, unit: 'days', start: '2026-08-01', end: '', noEnd: true, days: [], dur: 20, enabled: true };
+    return [
+      Object.assign({}, base, { id: 1, sysId: 1, valveIds: [1], name: 'השקיית בוקר', action: 'timed', dur: 20, time: '06:30', recur: 'daily' }),
+      Object.assign({}, base, { id: 2, sysId: 1, valveIds: [2, 3], name: 'עצי פרי ודשא', action: 'timed', dur: 15, time: '17:45', recur: 'weekly', days: [0, 2, 4] }),
+      Object.assign({}, base, { id: 3, sysId: 2, valveIds: [1], name: 'סגירת ביטחון', action: 'close', time: '22:00', recur: 'daily', enabled: false }),
+      Object.assign({}, base, { id: 4, sysId: 1, valveIds: [3], name: 'שטיפת מסננים', action: 'timed', dur: 10, time: '08:00', recur: 'monthly' })
+    ];
+  }
+
+  sys(id){ return this.state.systems.find(s => s.id === id); }
+  cur(){ return this.sys(this.state.curSys) || this.state.systems[0]; }
+
+  /* ── schedule math ── */
+  nextRun(s){
+    const now = this.now();
+    const tp = String(s.time || '00:00').split(':');
+    const h = +tp[0], m = +tp[1];
+    const at = (d) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
+    const startAt = at(parseISO(s.start));
+    const lim = (!s.noEnd && s.end) ? at(parseISO(s.end)) : null;
+    const ok = (c) => c > now && c >= startAt && (!lim || c <= lim);
+    if (s.recur === 'once') return ok(startAt) ? startAt : null;
+    if (s.recur === 'daily' || s.recur === 'weekly') {
+      for (let i = 0; i < 400; i++) {
+        const c = at(addDays(now, i));
+        if (s.recur === 'weekly' && !(s.days || []).includes(c.getDay())) continue;
+        if (ok(c)) return c;
+        if (lim && c > lim) return null;
+      }
+      return null;
+    }
+    if (s.recur === 'monthly') {
+      for (let i = 0; i < 14; i++) {
+        const b = new Date(now.getFullYear(), now.getMonth() + i, 1);
+        const last = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate();
+        const day = s.monthMode === 'first' ? 1 : s.monthMode === 'last' ? last : Math.min(s.monthDay || 1, last);
+        const c = at(new Date(b.getFullYear(), b.getMonth(), day));
+        if (ok(c)) return c;
+        if (lim && c > lim) return null;
+      }
+      return null;
+    }
+    const n = Math.max(1, s.customN || 1);
+    for (let i = 0; i < 300; i++) {
+      const c = s.unit === 'months'
+        ? at(new Date(startAt.getFullYear(), startAt.getMonth() + i * n, startAt.getDate()))
+        : at(addDays(startAt, i * n * (s.unit === 'weeks' ? 7 : 1)));
+      if (ok(c)) return c;
+      if (lim && c > lim) return null;
+    }
+    return null;
+  }
+
+  whenLabel(d){
+    if (!d) return 'אין מועד עתידי';
+    const now = this.now();
+    const same = (a, b) => a.toDateString() === b.toDateString();
+    if (same(d, now)) return 'היום בשעה ' + fmtT(d);
+    if (same(d, addDays(now, 1))) return 'מחר בשעה ' + fmtT(d);
+    if ((d - now) / 86400000 < 7) return 'יום ' + DAYS[d.getDay()] + ' בשעה ' + fmtT(d);
+    return 'יום ' + DAYS[d.getDay()] + ', ' + fmtD(d) + ' בשעה ' + fmtT(d);
+  }
+
+  actionLabel(s){
+    if (s.action === 'close') return 'סגירה';
+    if (s.action === 'timed') return 'פתיחה ל־' + s.dur + ' דק׳';
+    return 'פתיחה';
+  }
+
+  valveNames(s){
+    const sy = this.sys(s.sysId);
+    if (!sy) return '';
+    return (s.valveIds || []).map(i => { const v = sy.valves.find(x => x.id === i); return v ? v.name : ''; }).filter(Boolean);
+  }
+
+  targetLabel(s){
+    const sy = this.sys(s.sysId);
+    const names = this.valveNames(s);
+    return (sy ? sy.name : '') + ' · ' + (names.length ? joinHe(names) : 'לא נבחרו שסתומים');
+  }
+
+  recurLabel(s){
+    if (s.recur === 'once') return 'חד־פעמי · ' + fmtD(parseISO(s.start));
+    if (s.recur === 'daily') return 'כל יום';
+    if (s.recur === 'weekly') {
+      const d = (s.days || []).slice().sort((a, b) => a - b).map(i => DAYS[i]);
+      return d.length ? 'בימים ' + joinHe(d) : 'שבועי · לא נבחרו ימים';
+    }
+    if (s.recur === 'monthly') {
+      if (s.monthMode === 'first') return 'ביום הראשון של כל חודש';
+      if (s.monthMode === 'last') return 'ביום האחרון של כל חודש';
+      return 'ב־' + s.monthDay + ' בכל חודש';
+    }
+    const u = s.unit === 'weeks' ? 'שבועות' : s.unit === 'months' ? 'חודשים' : 'ימים';
+    return 'כל ' + s.customN + ' ' + u;
+  }
+
+  previewText(s){
+    const names = this.valveNames(s);
+    const who = names.length ? (names.length > 1 ? 'השסתומים ' + joinHe(names) : 'שסתום ' + names[0]) : 'השסתום שייבחר';
+    const plural = names.length > 1;
+    let when;
+    if (s.recur === 'once') when = 'בתאריך ' + fmtD(parseISO(s.start));
+    else if (s.recur === 'daily') when = 'בכל יום';
+    else if (s.recur === 'weekly') {
+      const d = (s.days || []).slice().sort((a, b) => a - b).map(i => DAYS[i]);
+      when = d.length ? 'בכל יום ' + joinHe(d) : 'בימים שייבחרו';
+    } else if (s.recur === 'monthly') {
+      when = s.monthMode === 'first' ? 'ביום הראשון של כל חודש' : s.monthMode === 'last' ? 'ביום האחרון של כל חודש' : 'ב־' + s.monthDay + ' בכל חודש';
+    } else {
+      const u = s.unit === 'weeks' ? 'שבועות' : s.unit === 'months' ? 'חודשים' : 'ימים';
+      when = 'כל ' + s.customN + ' ' + u;
+    }
+    let verb;
+    if (s.action === 'close') verb = plural ? 'ייסגרו' : 'ייסגר';
+    else verb = plural ? 'ייפתחו' : 'ייפתח';
+    let out = who + ' ' + verb + ' ' + when + ' בשעה ' + (s.time || '--:--');
+    if (s.action === 'timed') out += (plural ? ' וייסגרו' : ' וייסגר') + ' אוטומטית לאחר ' + s.dur + ' דקות';
+    if (s.recur !== 'once') out += ', החל מ־' + fmtD(parseISO(s.start));
+    out += (!s.noEnd && s.end) ? ' ועד ' + fmtD(parseISO(s.end)) + '.' : '.';
+    const nr = this.nextRun(s);
+    if (nr) out += ' הפעם הבאה: ' + this.whenLabel(nr) + '.';
+    return out;
+  }
+
+  sorted(list){
+    return (list || this.state.schedules).slice().map(s => ({ s: s, n: this.nextRun(s) }))
+      .sort((a, b) => {
+        if (a.s.enabled !== b.s.enabled) return a.s.enabled ? -1 : 1;
+        if (!a.n) return 1;
+        if (!b.n) return -1;
+        return a.n - b.n;
+      });
+  }
+
+  toast(kind, text, ms){
+    this.setState({ toast: { kind: kind, text: text } });
+    clearTimeout(this._tt);
+    if (ms) this._tt = setTimeout(() => this.setState({ toast: null }), ms);
+  }
+
+  setSysStatus(id, status){
+    this.setState(st => ({ systems: st.systems.map(s => s.id === id ? Object.assign({}, s, { status: status }) : s) }));
+  }
+
+  /* ── valve control ── */
+  sendValve(sysId, valveId, dir){
+    const key = sysId + '-' + valveId;
+    const sy = this.sys(sysId);
+    if (!sy || sy.status !== 'connected') { this.toast('error', 'אין חיבור לבקר. הפקודה לא נשלחה.', 3200); return; }
+    if (this.state.pending[key]) return;
+    this.setState(st => ({
+      pending: Object.assign({}, st.pending, { [key]: dir }),
+      valveErr: Object.assign({}, st.valveErr, { [key]: false })
+    }));
+    setTimeout(() => {
+      const fail = this._forceFail;
+      this._forceFail = false;
+      this.setState(st => {
+        const pend = Object.assign({}, st.pending);
+        delete pend[key];
+        if (fail) return { pending: pend, valveErr: Object.assign({}, st.valveErr, { [key]: true }) };
+        return {
+          pending: pend,
+          systems: st.systems.map(s => s.id !== sysId ? s : Object.assign({}, s, {
+            valves: s.valves.map(v => v.id !== valveId ? v : Object.assign({}, v, { last: dir, at: '21:14' }))
+          }))
+        };
+      });
+      if (fail) this.toast('error', 'הבקר לא אישר את הפקודה. נסו לשלוח שוב.', 3600);
+      else this.toast('success', dir === 'open' ? 'הבקר אישר: פקודת פתיחה בוצעה' : 'הבקר אישר: פקודת סגירה בוצעה', 2600);
+    }, 1600);
+  }
+
+  /* ── form ── */
+  blankForm(sysId){
+    return { id: null, sysId: sysId || (this.state.systems[0] ? this.state.systems[0].id : null), valveIds: [], name: '', action: 'timed', dur: 20, time: '', recur: 'daily', days: [], monthMode: 'day', monthDay: 15, customN: 3, unit: 'days', start: '2026-08-24', end: '', noEnd: true, enabled: true };
+  }
+  openForm(s, sysId){
+    const f = s ? Object.assign({}, s, { valveIds: (s.valveIds || []).slice(), days: (s.days || []).slice() }) : this.blankForm(sysId);
+    this.setState({ screen: 'form', form: f, formSnap: JSON.stringify(f), errors: {}, sheet: null, dlg: null });
+  }
+  setF(patch){ this.setState(st => ({ form: Object.assign({}, st.form, patch) })); }
+
+  saveForm = () => {
+    const f = this.state.form;
+    const e = {};
+    if (!f.name.trim()) e.name = 1;
+    if (!f.time) e.time = 1;
+    if (!(f.valveIds || []).length) e.valves = 1;
+    if (f.recur === 'weekly' && !(f.days || []).length) e.days = 1;
+    if (!f.noEnd && f.end && parseISO(f.end) < parseISO(f.start)) e.end = 1;
+    if (Object.keys(e).length) { this.setState({ errors: e }); this.toast('error', 'יש להשלים את השדות המסומנים', 2800); return; }
+    this.setState({ errors: {} });
+    const sameSys = this.state.schedules.filter(s => s.sysId === f.sysId);
+    if (!f.id && sameSys.length >= 8) { this.toast('error', 'הבקר של המערכת הזו יכול לשמור עד 8 תזמונים. מחקו תזמון קיים כדי להוסיף חדש.', 4200); return; }
+    const clash = sameSys.find(s => s.id !== f.id && s.time === f.time);
+    if (clash) { this.setState({ dlg: { type: 'conflict', clash: clash } }); return; }
+    this.commit();
+  };
+
+  commit(){
+    const f = this.state.form;
+    const sy = this.sys(f.sysId);
+    const offline = !sy || sy.status !== 'connected';
+    this.setState({ dlg: null });
+    this.toast('loading', offline ? 'שומר באפליקציה…' : 'שומר את התזמון בבקר…');
+    setTimeout(() => {
+      this.setState(st => {
+        const list = st.schedules.slice();
+        if (f.id) list[list.findIndex(x => x.id === f.id)] = Object.assign({}, f);
+        else list.push(Object.assign({}, f, { id: st.nextSchedId }));
+        return { schedules: list, nextSchedId: st.nextSchedId + (f.id ? 0 : 1), screen: 'list', form: null, formSnap: null };
+      });
+      if (offline) this.toast('warn', 'נשמר באפליקציה. הסנכרון לבקר יתבצע כשהחיבור יחזור.', 4000);
+      else this.toast('success', f.id ? 'השינויים נשמרו בבקר' : 'התזמון נשמר בבקר', 2600);
+    }, 1100);
+  }
+
+  formBack = () => {
+    if (JSON.stringify(this.state.form) !== this.state.formSnap) { this.setState({ dlg: { type: 'unsaved' } }); return; }
+    this.setState({ screen: 'list', form: null, formSnap: null, errors: {} });
+  };
+
+  dlgConfirm = () => {
+    const d = this.state.dlg;
+    if (!d) return;
+    if (d.type === 'unsaved') { this.setState({ dlg: null, screen: 'list', form: null, formSnap: null, errors: {} }); return; }
+    if (d.type === 'conflict') { this.commit(); return; }
+    if (d.type === 'delete') {
+      const s = this.state.schedules.find(x => x.id === d.id);
+      this.setState(st => ({ schedules: st.schedules.filter(x => x.id !== d.id), dlg: null, sheet: null }));
+      this.toast('success', 'התזמון "' + (s ? s.name : '') + '" נמחק', 2600);
+      return;
+    }
+    if (d.type === 'rename') {
+      const nm = (this.state.dlgInput || '').trim();
+      if (!nm) return;
+      this.setState(st => ({
+        systems: st.systems.map(s => s.id !== d.sysId ? s : Object.assign({}, s, { valves: s.valves.map(v => v.id !== d.valveId ? v : Object.assign({}, v, { name: nm })) })),
+        dlg: null
+      }));
+      this.toast('success', 'שם השסתום עודכן', 2200);
+      return;
+    }
+    if (d.type === 'delsys1') { this.setState({ dlg: { type: 'delsys2', id: d.id } }); return; }
+    if (d.type === 'delsys2') {
+      const sy = this.sys(d.id);
+      this.setState(st => ({
+        systems: st.systems.filter(s => s.id !== d.id),
+        schedules: st.schedules.filter(s => s.sysId !== d.id),
+        dlg: null, screen: 'systems'
+      }));
+      this.toast('success', 'המערכת "' + (sy ? sy.name : '') + '" והתזמונים שלה נמחקו', 3000);
+      return;
+    }
+    if (d.type === 'reset1') { this.setState({ dlg: { type: 'reset2', id: d.id } }); return; }
+    if (d.type === 'reset2') {
+      this.setState(st => ({
+        schedules: st.schedules.filter(s => s.sysId !== d.id),
+        systems: st.systems.map(s => s.id !== d.id ? s : Object.assign({}, s, { status: 'disconnected' })),
+        dlg: null, screen: 'systems'
+      }));
+      this.toast('warn', 'הבקר אופס וחזר למצב התקנה ראשונית', 3400);
+      return;
+    }
+    if (d.type === 'resetall1') { this.setState({ dlg: { type: 'resetall2' } }); return; }
+    if (d.type === 'resetall2') {
+      this.setState({ dlg: null, systems: [], schedules: [], screen: 'login', pw: '', advOpen: false });
+      this.toast('warn', 'כל הבקרים אופסו וחזרו למצב התקנה', 3400);
+      return;
+    }
+    this.setState({ dlg: null });
+  };
+
+  renderVals(){
+    const st = this.state;
+    const sel = (on) => ({ bg: on ? '#e9f6f8' : '#fff', bd: on ? P : '#dde5e7', fg: on ? PD : '#3f5158', dot: on ? P : '#c2ced2', fill: on ? P : 'transparent' });
+    const chip = (on) => ({ bg: on ? P : '#fff', bd: on ? P : '#dde5e7', fg: on ? '#fff' : '#3f5158' });
+    const f = st.form || this.blankForm();
+    const cur = this.cur();
+    const curSt = cur ? ST[cur.status] : ST.disconnected;
+
+    const sysActivity = (sy) => {
+      if (sy.status !== 'connected') return 'לא ידוע';
+      const open = sy.valves.filter(v => v.last === 'open');
+      if (!open.length) return 'כל השסתומים סגורים';
+      return joinHe(open.map(v => v.name)) + ' פתוח';
+    };
+    const sysNext = (sy) => {
+      const o = this.sorted(st.schedules.filter(s => s.sysId === sy.id && s.enabled))[0];
+      return o && o.n ? this.whenLabel(o.n) : 'אין תזמון פעיל';
+    };
+
+    const items = this.sorted().map(o => {
+      const s = o.s;
+      const sy = this.sys(s.sysId);
+      const opening = s.action !== 'close';
+      return {
+        name: s.name,
+        time: s.time,
+        target: this.targetLabel(s),
+        actionLabel: this.actionLabel(s),
+        pillFg: opening ? PD : '#4a5b64',
+        pillBg: opening ? '#e2f2f4' : '#eaeef0',
+        recurLabel: this.recurLabel(s),
+        nextLabel: s.enabled ? 'הפעם הבאה: ' + this.whenLabel(o.n) : 'מושבת — לא יבוצע עד להפעלה מחדש',
+        op: s.enabled ? 1 : 0.62,
+        trackBg: s.enabled ? '#1f9254' : '#c8d2d6',
+        knob: s.enabled ? '23px' : '3px',
+        stateLabel: s.enabled ? 'פעיל' : 'מושבת זמנית',
+        stateFg: s.enabled ? '#1f9254' : '#8a999f',
+        unsynced: !sy || sy.status !== 'connected',
+        toggle: () => {
+          this.setState(x => ({ schedules: x.schedules.map(y => y.id === s.id ? Object.assign({}, y, { enabled: !y.enabled }) : y) }));
+          const off = !sy || sy.status !== 'connected';
+          this.toast(off ? 'warn' : 'success', off ? 'השינוי נשמר באפליקציה בלבד — המערכת מנותקת' : (s.enabled ? 'התזמון הושבת זמנית בבקר' : 'התזמון הופעל מחדש בבקר'), 3000);
+        },
+        edit: () => this.openForm(s),
+        menu: () => this.setState({ sheet: s.id })
+      };
+    });
+
+    const nextO = this.sorted(st.schedules.filter(s => s.enabled))[0];
+    const activeValves = [];
+    st.systems.forEach(sy => {
+      if (sy.status !== 'connected') return;
+      sy.valves.forEach(v => {
+        if (v.last === 'open') activeValves.push({
+          valveName: v.name, sysName: sy.name, at: v.at,
+          close: () => { this.setState({ curSys: sy.id }); this.sendValve(sy.id, v.id, 'close'); }
+        });
+      });
+    });
+
+    const warnings = [];
+    st.systems.filter(s => s.status !== 'connected').forEach(sy => {
+      const info = ST[sy.status];
+      warnings.push({
+        bg: info.bg, dot: info.dot, fg: info.fg,
+        title: sy.name + ' — ' + info.label,
+        body: NOTES[sy.status],
+        cta: 'ניסיון חיבור מחדש',
+        action: () => {
+          this.setSysStatus(sy.id, 'connecting');
+          this.toast('loading', 'מחפש את ' + sy.name + ' ברשת…');
+          setTimeout(() => { this.setSysStatus(sy.id, 'notfound'); this.toast('error', 'המערכת ' + sy.name + ' לא נמצאה ברשת.', 3600); }, 1600);
+        }
+      });
+    });
+    if (!st.clockSynced) warnings.push({
+      bg: '#fdf1e2', dot: '#c9720c', fg: '#8a5109',
+      title: 'שעוני הבקרים אינם מסונכרנים', body: 'התזמונים עשויים לפעול בשעה לא נכונה.', cta: 'סנכרון עכשיו',
+      action: () => { this.toast('loading', 'מסנכרן שעונים…'); setTimeout(() => { this.setState({ clockSynced: true }); this.toast('success', 'השעונים סונכרנו לפי שעון ישראל', 2600); }, 1200); }
+    });
+
+    const valveCards = (cur ? cur.valves : []).map(v => {
+      const key = cur.id + '-' + v.id;
+      const pend = st.pending[key];
+      const err = !!st.valveErr[key];
+      const offline = cur.status !== 'connected';
+      const busy = !!pend;
+      let stateLabel, chipFg, chipBg;
+      if (offline) { stateLabel = 'לא מקוון'; chipFg = '#4a5b64'; chipBg = '#eaeef0'; }
+      else if (pend === 'open') { stateLabel = 'נפתח…'; chipFg = PD; chipBg = '#e2f2f4'; }
+      else if (pend === 'close') { stateLabel = 'נסגר…'; chipFg = '#4a5b64'; chipBg = '#eaeef0'; }
+      else if (err) { stateLabel = 'שגיאה — המצב אינו ידוע'; chipFg = '#8d2b26'; chipBg = '#fbeceb'; }
+      else if (v.last === 'open') { stateLabel = 'פקודה אחרונה: פתיחה'; chipFg = PD; chipBg = '#e2f2f4'; }
+      else if (v.last === 'close') { stateLabel = 'פקודה אחרונה: סגירה'; chipFg = '#4a5b64'; chipBg = '#eaeef0'; }
+      else { stateLabel = 'מצב לא ידוע'; chipFg = '#8a5109'; chipBg = '#fdf1e2'; }
+      const openDis = offline || busy;
+      const closeDis = offline || busy;
+      const scheds = st.schedules.filter(s => s.sysId === cur.id && (s.valveIds || []).includes(v.id) && s.enabled);
+      const nx = this.sorted(scheds)[0];
+      return {
+        name: v.name,
+        op: offline ? 0.7 : 1,
+        busy: busy, idle: !busy, err: err,
+        stateLabel: stateLabel, chipFg: chipFg, chipBg: chipBg,
+        openLabel: pend === 'open' ? 'נפתח…' : 'פתיחה',
+        closeLabel: pend === 'close' ? 'נסגר…' : 'סגירה',
+        openDis: openDis, closeDis: closeDis,
+        openBg: openDis ? '#f1f4f5' : pend === 'open' ? '#e2f2f4' : P,
+        openFg: openDis ? '#a4b1b6' : pend === 'open' ? PD : '#fff',
+        openBd: openDis ? '#e4e9eb' : P,
+        openCur: openDis ? 'not-allowed' : 'pointer',
+        closeBg: closeDis ? '#f1f4f5' : '#fff',
+        closeFg: closeDis ? '#a4b1b6' : '#3f5158',
+        closeBd: closeDis ? '#e4e9eb' : '#c2ced2',
+        closeCur: closeDis ? 'not-allowed' : 'pointer',
+        lastLine: v.last ? 'פקודה אחרונה: ' + (v.last === 'open' ? 'פתיחה' : 'סגירה') + ' בשעה ' + v.at : 'לא נשלחה פקודה מאז ההתקנה',
+        schedLine: nx && nx.n ? 'תזמון קרוב: ' + nx.s.name + ' · ' + this.whenLabel(nx.n) : 'אין תזמון פעיל לשסתום הזה',
+        open: () => this.sendValve(cur.id, v.id, 'open'),
+        close: () => this.sendValve(cur.id, v.id, 'close'),
+        retry: () => this.sendValve(cur.id, v.id, v.last === 'open' ? 'close' : 'open'),
+        rename: () => this.setState({ dlg: { type: 'rename', sysId: cur.id, valveId: v.id }, dlgInput: v.name })
+      };
+    });
+
+    const dlg = st.dlg;
+    let dT = '', dB = '', dOk = '', dBg = P, dCancel = 'ביטול', dInput = false;
+    if (dlg) {
+      const t = dlg.type;
+      if (t === 'delete') { dT = 'למחוק את התזמון?'; dB = 'לא ניתן לבטל פעולה זו לאחר המחיקה.'; dOk = 'מחיקה'; dBg = '#c8362f'; }
+      if (t === 'unsaved') { dT = 'השינויים שביצעת עדיין לא נשמרו. לצאת בכל זאת?'; dB = 'כל מה שהוזן בטופס יימחק.'; dOk = 'יציאה בלי לשמור'; dBg = '#c8362f'; dCancel = 'חזרה לטופס'; }
+      if (t === 'conflict') { const c = dlg.clash; dT = 'קיים תזמון באותה שעה'; dB = 'כבר קיימת פעולת ' + this.actionLabel(c) + ' בשעה ' + c.time + ' ("' + c.name + '") באותה מערכת. האם לשמור את התזמון החדש בכל זאת?'; dOk = 'לשמור בכל זאת'; dBg = '#c9720c'; }
+      if (t === 'rename') { dT = 'שינוי שם השסתום'; dB = 'השם יופיע בכל מקום שבו השסתום מוזכר, כולל בתזמונים.'; dOk = 'שמירה'; dInput = true; }
+      if (t === 'delsys1') { const sy = this.sys(dlg.id); const n = st.schedules.filter(s => s.sysId === dlg.id).length; dT = 'למחוק את "' + (sy ? sy.name : '') + '"?'; dB = 'המערכת תוסר מהאפליקציה, ויימחקו איתה ' + n + ' תזמונים שמשויכים אליה. הבקר עצמו יישאר מוגדר לרשת עד שיאופס.'; dOk = 'המשך'; dBg = '#c8362f'; }
+      if (t === 'delsys2') { dT = 'אישור אחרון'; dB = 'לאחר האישור לא ניתן לשחזר את המערכת ואת התזמונים שלה.'; dOk = 'מחיקה'; dBg = '#c8362f'; dCancel = 'לא, לחזור'; }
+      if (t === 'reset1') { dT = 'לאפס את הבקר?'; dB = 'כל התזמונים והגדרות הרשת יימחקו מהבקר, והוא יחזור למצב התקנה ראשונית.'; dOk = 'המשך'; dBg = '#c8362f'; }
+      if (t === 'reset2') { dT = 'אישור אחרון'; dB = 'זו הפעולה האחרונה לפני האיפוס. לאחר האישור לא ניתן לשחזר את התזמונים.'; dOk = 'איפוס הבקר'; dBg = '#c8362f'; dCancel = 'לא, לחזור'; }
+      if (t === 'resetall1') { dT = 'לאפס את כל המערכות?'; dB = 'כל התזמונים והגדרות הרשת יימחקו מכל הבקרים.'; dOk = 'המשך'; dBg = '#c8362f'; }
+      if (t === 'resetall2') { dT = 'אישור אחרון'; dB = 'לאחר האישור יהיה צורך להריץ אשף התקנה לכל בקר מחדש.'; dOk = 'איפוס הכול'; dBg = '#c8362f'; dCancel = 'לא, לחזור'; }
+    }
+
+    const setupTitles = ['חיבור לרשת ההתקנה של הבקר', 'בחירת הרשת הביתית', 'סיסמת הרשת הביתית', 'מעבירים את הבקר לרשת הביתית', 'איתור הבקר ברשת', 'פרטי מערכת ההשקיה', 'הכול מוכן'];
+    const setupBodies = [
+      'הבקר יוצר רשת וויי־פיי זמנית משלו. חברו אליה את הטלפון כדי שהאפליקציה תוכל לדבר איתו ישירות.',
+      'הבקר סרק את הרשתות שבסביבה. בחרו את הרשת הביתית שאליה הוא יתחבר.',
+      'הסיסמה נשלחת לבקר בערוץ המקומי ונשמרת בו בלבד.',
+      'הבקר מתחבר לרשת הביתית, והטלפון חוזר אליה. אין צורך לעשות דבר.',
+      'מחפשים את הבקר ברשת הביתית.',
+      'תנו למערכת שם שיהיה ברור לכם, ואם תרצו גם מקום.',
+      'מערכת ההשקיה מחוברת ומוכנה לשימוש.'
+    ];
+    const progressLabels = ['הסיסמה נשלחה לבקר', 'הבקר התחבר לרשת הביתית', 'הטלפון חזר לרשת הביתית', 'הבקר אותר ברשת'];
+    const progressSteps = progressLabels.map((label, i) => {
+      const done = st.setupStep > 3 ? (i < 3 || !st.discFail) : i < st.progDone;
+      const busy = !done && i === st.progDone;
+      return { label: label, glyph: done ? '✓' : '·', bg: done ? '#1f9254' : busy ? '#c9720c' : '#c8d2d6', fg: done ? '#16232a' : '#8a999f' };
+    });
+
+    return {
+      isLogin: st.screen === 'login',
+      isSetup: st.screen === 'setup',
+      isHome: st.screen === 'home',
+      isSystems: st.screen === 'systems',
+      isSystem: st.screen === 'system',
+      isSysEdit: st.screen === 'sysedit',
+      isList: st.screen === 'list',
+      isForm: st.screen === 'form',
+      isSettings: st.screen === 'settings',
+      showNav: ['home', 'systems', 'list', 'settings'].includes(st.screen),
+
+      pw: st.pw,
+      pwType: st.showPw ? 'text' : 'password',
+      pwToggleLabel: st.showPw ? 'הסתרה' : 'הצגה',
+      onPw: (e) => this.setState({ pw: e.target.value, pwErr: null }),
+      toggleShowPw: () => this.setState(x => ({ showPw: !x.showPw })),
+      pwErrWrong: st.pwErr === 'wrong',
+      pwErrUnreach: st.pwErr === 'unreach',
+      doLogin: () => {
+        if (!st.systems.length) { this.setState({ pwErr: 'unreach' }); return; }
+        if (st.pw !== '1234') { this.setState({ pwErr: 'wrong' }); return; }
+        this.setState({ pwErr: null, screen: 'home', pw: '' });
+        this.toast('success', 'מחוברים', 2000);
+      },
+
+      startSetup: () => this.setState({ screen: 'setup', setupStep: 0, setupPw: '', setupPwErr: false, newName: '', newLoc: '', newValves: ['', '', ''], newNameErr: false, discCode: '', discIp: '', progDone: 1 }),
+      setupDots: [0, 1, 2, 3, 4, 5, 6].map(i => ({ bg: st.setupStep >= i ? P : '#dbe3e5' })),
+      setupCounter: 'שלב ' + (st.setupStep + 1) + ' מתוך 7',
+      setupTitle: setupTitles[st.setupStep],
+      setupBody: setupBodies[st.setupStep],
+      setupStepIs0: st.setupStep === 0,
+      setupStepIs1: st.setupStep === 1,
+      setupStepIs2: st.setupStep === 2,
+      setupStepIs3: st.setupStep === 3,
+      setupStepIs4: st.setupStep === 4,
+      setupStepIs5: st.setupStep === 5,
+      setupStepIs6: st.setupStep === 6,
+      setupSsid: st.setupSsid,
+      setupPw: st.setupPw,
+      setupPwErr: st.setupPwErr,
+      setupPwBd: st.setupPwErr ? '#c8362f' : '#d3dcdf',
+      onSetupPw: (e) => this.setState({ setupPw: e.target.value, setupPwErr: false }),
+      networks: [
+        { ssid: 'Beit-Levi', strength: 'עוצמה מלאה' },
+        { ssid: 'Beit-Levi-5G', strength: 'עוצמה טובה' },
+        { ssid: 'Guest-Net', strength: 'עוצמה חלשה' }
+      ].map(n => ({ ssid: n.ssid, strength: n.strength, bd: st.setupSsid === n.ssid ? P : '#dde5e7', pick: () => this.setState({ setupSsid: n.ssid }) })),
+      progressSteps: progressSteps,
+      discCode: st.discCode,
+      discIp: st.discIp,
+      onDiscCode: (e) => this.setState({ discCode: e.target.value }),
+      onDiscIp: (e) => this.setState({ discIp: e.target.value }),
+      retryDiscovery: () => { this.toast('loading', 'סורק את הרשת…'); setTimeout(() => this.toast('error', 'הבקר עדיין לא נמצא. נסו את קוד המכשיר.', 3400), 1500); },
+      newName: st.newName,
+      newLoc: st.newLoc,
+      newNameBd: st.newNameErr ? '#c8362f' : '#d3dcdf',
+      onNewName: (e) => this.setState({ newName: e.target.value, newNameErr: false }),
+      onNewLoc: (e) => this.setState({ newLoc: e.target.value }),
+      newValves: st.newValves.map((v, i) => ({
+        name: v, ph: 'שסתום ' + (i + 1),
+        onChange: (e) => { const arr = st.newValves.slice(); arr[i] = e.target.value; this.setState({ newValves: arr }); }
+      })),
+      testNew: () => { this.toast('loading', 'בודק חיבור לבקר…'); setTimeout(() => this.toast('success', 'הבקר מגיב · זמן תגובה 41 מילישניות', 2800), 1200); },
+      setupCta: st.setupStep === 0 ? 'התחברתי, להמשיך' : st.setupStep === 1 ? 'המשך' : st.setupStep === 2 ? 'שליחה לבקר' : st.setupStep === 3 ? 'ממתין…' : st.setupStep === 4 ? 'חיבור לפי הקוד' : st.setupStep === 5 ? 'שמירת המערכת' : 'כניסה לאפליקציה',
+      setupCtaBg: st.setupStep === 3 ? '#9dbfc5' : P,
+      setupNext: () => {
+        const s = st.setupStep;
+        if (s === 2) {
+          if (st.setupPw.trim().length < 3) { this.setState({ setupPwErr: true }); return; }
+          this.setState({ setupStep: 3, progDone: 1 });
+          setTimeout(() => this.setState({ progDone: 2 }), 700);
+          setTimeout(() => this.setState({ progDone: 3 }), 1400);
+          setTimeout(() => {
+            if (this.state.discFail) { this.setState({ setupStep: 4 }); return; }
+            this.setState({ progDone: 4 });
+            setTimeout(() => this.setState({ setupStep: 5 }), 700);
+          }, 2100);
+          return;
+        }
+        if (s === 3) return;
+        if (s === 4) { this.setState({ setupStep: 5 }); return; }
+        if (s === 5) {
+          if (!st.newName.trim()) { this.setState({ newNameErr: true }); return; }
+          const valves = st.newValves.map((n, i) => ({ id: i + 1, name: (n || '').trim() || ('שסתום ' + (i + 1)), last: null, at: '' }));
+          this.setState(x => ({
+            systems: x.systems.concat([{ id: x.nextSysId, name: x.newName.trim(), location: x.newLoc.trim() || 'ללא מקום', ip: '192.168.1.' + (60 + x.nextSysId), status: 'connected', valves: valves }]),
+            curSys: x.nextSysId, nextSysId: x.nextSysId + 1, setupStep: 6, setupPw: ''
+          }));
+          return;
+        }
+        if (s === 6) { this.setState({ screen: 'systems' }); return; }
+        this.setState({ setupStep: s + 1 });
+      },
+      setupBack: () => st.setupStep === 0 ? this.setState({ screen: st.systems.length ? 'systems' : 'login' }) : this.setState({ setupStep: Math.max(0, st.setupStep - 1) }),
+
+      nConnected: st.systems.filter(s => s.status === 'connected').length,
+      nDown: st.systems.filter(s => s.status !== 'connected').length,
+      nOpen: st.systems.filter(s => s.status === 'connected').reduce((a, s) => a + s.valves.filter(v => v.last === 'open').length, 0),
+      hasWarnings: warnings.length > 0,
+      warnings: warnings,
+      hasActive: activeValves.length > 0,
+      activeValves: activeValves,
+      hasNext: !!nextO,
+      noNext: !nextO,
+      nextTime: nextO ? nextO.s.time : '',
+      nextName: nextO ? nextO.s.name : '',
+      nextWhen: nextO ? this.whenLabel(nextO.n) + ' · ' + this.targetLabel(nextO.s) : '',
+      systemsBrief: st.systems.map(sy => ({
+        name: sy.name, statusLabel: ST[sy.status].label, dot: ST[sy.status].dot, fg: ST[sy.status].fg,
+        activity: sysActivity(sy),
+        open: () => this.setState({ curSys: sy.id, screen: 'system' })
+      })),
+
+      noSystems: st.systems.length === 0,
+      systemCards: st.systems.map(sy => ({
+        name: sy.name, location: sy.location,
+        statusLabel: ST[sy.status].label, bg: ST[sy.status].bg, dot: ST[sy.status].dot, fg: ST[sy.status].fg,
+        activity: sysActivity(sy), nextLabel: sysNext(sy),
+        open: () => this.setState({ curSys: sy.id, screen: 'system' }),
+        edit: () => this.setState({ curSys: sy.id, screen: 'sysedit', edit: { name: sy.name, location: sy.location, valves: sy.valves.map(v => v.name) } }),
+        del: () => this.setState({ dlg: { type: 'delsys1', id: sy.id } })
+      })),
+
+      curName: cur ? cur.name : '',
+      curLocation: cur ? cur.location : '',
+      curStatusLabel: cur ? curSt.label : '',
+      curBg: curSt.bg, curDot: curSt.dot, curFg: curSt.fg,
+      curStatusNote: cur ? NOTES[cur.status] : '',
+      curShowRetry: cur ? cur.status !== 'connected' : false,
+      retryCur: () => {
+        this.setSysStatus(cur.id, 'connecting');
+        this.toast('loading', 'מנסה להתחבר מחדש…');
+        setTimeout(() => { this.setSysStatus(cur.id, 'connected'); this.toast('success', 'החיבור למערכת חזר בהצלחה', 2800); }, 1700);
+      },
+      valveCards: valveCards,
+      editCur: () => this.setState({ screen: 'sysedit', edit: { name: cur.name, location: cur.location, valves: cur.valves.map(v => v.name) } }),
+      goNewScheduleForCur: () => this.openForm(null, cur ? cur.id : null),
+
+      eName: st.edit ? st.edit.name : '',
+      eLoc: st.edit ? st.edit.location : '',
+      eIp: cur ? cur.ip : '',
+      onEName: (e) => this.setState({ edit: Object.assign({}, st.edit, { name: e.target.value }) }),
+      onELoc: (e) => this.setState({ edit: Object.assign({}, st.edit, { location: e.target.value }) }),
+      eValves: (st.edit ? st.edit.valves : ['', '', '']).map((n, i) => ({
+        name: n,
+        onChange: (e) => { const arr = st.edit.valves.slice(); arr[i] = e.target.value; this.setState({ edit: Object.assign({}, st.edit, { valves: arr }) }); }
+      })),
+      saveSysEdit: () => {
+        const ed = st.edit;
+        this.setState(x => ({
+          systems: x.systems.map(s => s.id !== cur.id ? s : Object.assign({}, s, {
+            name: ed.name.trim() || s.name,
+            location: ed.location.trim() || 'ללא מקום',
+            valves: s.valves.map((v, i) => Object.assign({}, v, { name: (ed.valves[i] || '').trim() || v.name }))
+          })),
+          screen: 'system'
+        }));
+        this.toast('success', 'פרטי המערכת עודכנו', 2400);
+      },
+      sysEditBack: () => this.setState({ screen: 'system' }),
+      testCur: () => { this.toast('loading', 'בודק חיבור…'); setTimeout(() => cur.status === 'connected' ? this.toast('success', 'הבקר מגיב · זמן תגובה 38 מילישניות', 2800) : this.toast('error', 'לא התקבל מענה מהבקר.', 3200), 1300); },
+      askResetCur: () => this.setState({ dlg: { type: 'reset1', id: cur.id } }),
+      askDeleteCur: () => this.setState({ dlg: { type: 'delsys1', id: cur.id } }),
+
+      items: items,
+      listEmpty: st.schedules.length === 0,
+      listHas: st.schedules.length > 0,
+      countLabel: st.schedules.length + ' תזמונים',
+      goNewSchedule: () => this.openForm(null),
+
+      f: f,
+      formTitle: f.id ? 'עריכת תזמון' : 'תזמון חדש',
+      sysOpts: st.systems.map(sy => Object.assign({ label: sy.name, statusLabel: ST[sy.status].label, statusFg: ST[sy.status].fg }, sel(f.sysId === sy.id), {
+        pick: () => this.setF({ sysId: sy.id, valveIds: [] })
+      })),
+      valveOpts: ((this.sys(f.sysId) || { valves: [] }).valves).map(v => {
+        const on = (f.valveIds || []).includes(v.id);
+        return Object.assign({ label: v.name, glyph: on ? '✓' : '' }, sel(on), {
+          fill: on ? P : 'transparent',
+          toggle: () => this.setF({ valveIds: on ? f.valveIds.filter(x => x !== v.id) : (f.valveIds || []).concat([v.id]) })
+        });
+      }),
+      errValves: !!st.errors.valves,
+      errName: !!st.errors.name,
+      errTime: !!st.errors.time,
+      errDays: !!st.errors.days,
+      errEnd: !!st.errors.end,
+      nameBd: st.errors.name ? '#c8362f' : '#d3dcdf',
+      timeBd: st.errors.time ? '#c8362f' : '#d3dcdf',
+      endBd: st.errors.end ? '#c8362f' : '#d3dcdf',
+      onName: (e) => this.setF({ name: e.target.value }),
+      onTime: (e) => this.setF({ time: e.target.value }),
+      onStart: (e) => this.setF({ start: e.target.value }),
+      onEnd: (e) => this.setF({ end: e.target.value }),
+      actionOpts: [
+        { key: 'open', label: 'פתיחת השסתום' },
+        { key: 'close', label: 'סגירת השסתום' },
+        { key: 'timed', label: 'פתיחה למשך זמן ואז סגירה אוטומטית' }
+      ].map(a => Object.assign({ label: a.label }, sel(f.action === a.key), { pick: () => this.setF({ action: a.key }) })),
+      isTimed: f.action === 'timed',
+      durMinus: () => this.setF({ dur: Math.max(1, f.dur - 5) }),
+      durPlus: () => this.setF({ dur: Math.min(120, f.dur + 5) }),
+      recurOpts: [
+        { key: 'once', label: 'חד־פעמי' }, { key: 'daily', label: 'יומי' }, { key: 'weekly', label: 'שבועי' },
+        { key: 'monthly', label: 'חודשי' }, { key: 'custom', label: 'מותאם' }
+      ].map(r => Object.assign({ label: r.label }, chip(f.recur === r.key), { pick: () => this.setF({ recur: r.key }) })),
+      isWeekly: f.recur === 'weekly',
+      isMonthly: f.recur === 'monthly',
+      isCustom: f.recur === 'custom',
+      isMonthDay: f.monthMode === 'day',
+      dayOpts: ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'].map((label, i) => Object.assign({ label: label }, chip((f.days || []).includes(i)), {
+        toggle: () => this.setF({ days: (f.days || []).includes(i) ? f.days.filter(x => x !== i) : (f.days || []).concat([i]) })
+      })),
+      monthOpts: [
+        { key: 'day', label: 'ביום מסוים בחודש' }, { key: 'first', label: 'ביום הראשון של החודש' }, { key: 'last', label: 'ביום האחרון של החודש' }
+      ].map(m => Object.assign({ label: m.label }, sel(f.monthMode === m.key), { pick: () => this.setF({ monthMode: m.key }) })),
+      mdMinus: () => this.setF({ monthDay: Math.max(1, f.monthDay - 1) }),
+      mdPlus: () => this.setF({ monthDay: Math.min(28, f.monthDay + 1) }),
+      unitOpts: [
+        { key: 'days', label: 'ימים' }, { key: 'weeks', label: 'שבועות' }, { key: 'months', label: 'חודשים' }
+      ].map(u => Object.assign({ label: u.label }, chip(f.unit === u.key), { pick: () => this.setF({ unit: u.key }) })),
+      cnMinus: () => this.setF({ customN: Math.max(1, f.customN - 1) }),
+      cnPlus: () => this.setF({ customN: Math.min(30, f.customN + 1) }),
+      noEndTrack: f.noEnd ? '#1f9254' : '#c8d2d6',
+      noEndKnob: f.noEnd ? '23px' : '3px',
+      toggleNoEnd: () => this.setF({ noEnd: !f.noEnd }),
+      showEnd: !f.noEnd,
+      preview: this.previewText(f),
+      formSysOffline: (() => { const sy = this.sys(f.sysId); return !!sy && sy.status !== 'connected'; })(),
+      saveForm: this.saveForm,
+      formBack: this.formBack,
+
+      clockBg: st.clockSynced ? '#e6f4ec' : '#fdf1e2',
+      clockDot: st.clockSynced ? '#1f9254' : '#c9720c',
+      clockFg: st.clockSynced ? '#166b3e' : '#8a5109',
+      clockLabel: st.clockSynced ? 'מסונכרן · 21:14' : 'לא מסונכרן',
+      syncClock: () => { this.toast('loading', 'מסנכרן שעונים…'); setTimeout(() => { this.setState({ clockSynced: true }); this.toast('success', 'השעונים סונכרנו לפי שעון ישראל', 2600); }, 1200); },
+      settingsSystems: st.systems.map(sy => ({ name: sy.name, statusLabel: ST[sy.status].label, dot: ST[sy.status].dot, fg: ST[sy.status].fg })),
+      testAll: () => { this.toast('loading', 'בודק חיבור לכל המערכות…'); setTimeout(() => this.toast(st.systems.every(s => s.status === 'connected') ? 'success' : 'warn', st.systems.every(s => s.status === 'connected') ? 'כל המערכות מגיבות' : 'חלק מהמערכות לא מגיבות. פרטים במסך המערכות.', 3400), 1400); },
+      advOpen: st.advOpen,
+      advChevron: st.advOpen ? 'סגירה ⌃' : 'פתיחה ⌄',
+      toggleAdv: () => this.setState(x => ({ advOpen: !x.advOpen })),
+      doLogout: () => this.setState({ screen: 'login', pw: '', pwErr: null, advOpen: false }),
+      askResetAll: () => this.setState({ dlg: { type: 'resetall1' } }),
+
+      navHome: () => this.setState({ screen: 'home' }),
+      navSystems: () => this.setState({ screen: 'systems' }),
+      navList: () => this.setState({ screen: 'list' }),
+      navSettings: () => this.setState({ screen: 'settings' }),
+      navHomeC: st.screen === 'home' ? P : '#93a3a9',
+      navSysC: ['systems', 'system', 'sysedit'].includes(st.screen) ? P : '#93a3a9',
+      navListC: st.screen === 'list' ? P : '#93a3a9',
+      navSetC: st.screen === 'settings' ? P : '#93a3a9',
+
+      hasToast: !!st.toast,
+      toastText: st.toast ? st.toast.text : '',
+      toastBg: !st.toast ? '#2c3f47' : st.toast.kind === 'error' ? '#c8362f' : st.toast.kind === 'warn' ? '#c9720c' : st.toast.kind === 'success' ? '#1f7a49' : '#2c3f47',
+      toastSpin: !!st.toast && st.toast.kind === 'loading',
+      toastGlyphShow: !!st.toast && st.toast.kind !== 'loading',
+      toastGlyph: st.toast && st.toast.kind === 'success' ? '✓' : '!',
+      toastBottom: ['home', 'systems', 'list', 'settings'].includes(st.screen) ? '88px' : '24px',
+
+      sheetOpen: !!st.sheet,
+      sheetName: (() => { const s = st.schedules.find(x => x.id === st.sheet); return s ? s.name : ''; })(),
+      closeSheet: () => this.setState({ sheet: null }),
+      duplicateS: () => {
+        const s = st.schedules.find(x => x.id === st.sheet);
+        if (!s) return;
+        this.setState(x => ({ schedules: x.schedules.concat([Object.assign({}, s, { id: x.nextSchedId, name: s.name + ' (עותק)', enabled: false })]), nextSchedId: x.nextSchedId + 1, sheet: null }));
+        this.toast('success', 'נוצר עותק מושבת של התזמון', 2600);
+      },
+      askDelete: () => this.setState({ dlg: { type: 'delete', id: st.sheet }, sheet: null }),
+
+      dlgOpen: !!dlg,
+      dlgTitle: dT, dlgBody: dB, dlgOkLabel: dOk, dlgOkBg: dBg, dlgCancelLabel: dCancel,
+      dlgHasInput: dInput,
+      dlgInput: st.dlgInput,
+      onDlgInput: (e) => this.setState({ dlgInput: e.target.value }),
+      dlgCancel: () => this.setState({ dlg: null }),
+      dlgConfirm: this.dlgConfirm,
+
+      demoStatuses: ['connected', 'connecting', 'disconnected', 'notfound', 'wrongpw', 'othernet'].map(k => {
+        const on = st.systems[0] && st.systems[0].status === k;
+        return { label: ST[k].label, bg: on ? P : '#fff', bd: on ? P : '#dde5e7', fg: on ? '#fff' : '#3f5158', set: () => { if (st.systems[0]) this.setSysStatus(st.systems[0].id, k); } };
+      }),
+      demoRestore: () => { if (st.systems[1]) { this.setSysStatus(st.systems[1].id, 'connected'); this.toast('success', 'החיבור ל"' + st.systems[1].name + '" חזר בהצלחה', 3000); } },
+      discFailBg: st.discFail ? '#fdf1e2' : '#fff',
+      discFailFg: st.discFail ? '#8a5109' : '#3f5158',
+      demoDiscFail: () => { this.setState(x => ({ discFail: !x.discFail })); this.toast('warn', st.discFail ? 'האיתור האוטומטי יצליח' : 'האיתור האוטומטי ייכשל ויעבור למסך הגיבוי', 2800); },
+      demoValveErr: () => { this._forceFail = true; this.toast('warn', 'הפקודה הבאה שתשלחו תיכשל בכוונה', 2600); },
+      demoClearSched: () => this.setState({ schedules: [] }),
+      demoClearSys: () => this.setState({ systems: [], schedules: [], screen: 'systems' }),
+      demoReset: () => this.setState({ systems: this.seedSystems(), schedules: this.seedSchedules(), curSys: 1, nextSysId: 3, nextSchedId: 9, pending: {}, valveErr: {}, clockSynced: true, screen: 'home', dlg: null, sheet: null })
+    };
+  }
+}
+
+</script>
+</body>
+</html>

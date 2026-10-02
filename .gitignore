@@ -1,0 +1,4 @@
+app/node_modules/
+app/dist/
+app/e2e/screenshots/
+firmware/.pio/

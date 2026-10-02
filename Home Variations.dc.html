@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<meta name="design_doc_mode" content="canvas">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0}
+body{background:#eceeef;font-family:Assistant,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+a{color:#0e8b9b;text-decoration:none}a:hover{color:#0a6d7a}
+.dv-turn{padding:40px 44px 32px;border-bottom:1px solid rgba(0,0,0,.08)}
+.dv-thd{display:flex;align-items:baseline;gap:10px;margin:0 0 20px}
+.dv-tid{font:600 10px ui-monospace,Menlo,monospace;padding:3px 7px;background:#1a1a1a;color:#fff;border-radius:4px;text-decoration:none}
+.dv-tname{font:600 13px/1.2 system-ui,sans-serif;color:#1a1a1a}
+.dv-opts{display:flex;flex-wrap:wrap;gap:30px;align-items:flex-start}
+.dv-opt{flex:none;display:flex;flex-direction:column;gap:9px;scroll-margin-top:16px}
+.dv-oid{font:600 10.5px ui-monospace,Menlo,monospace;padding:3px 7px;background:rgba(0,0,0,.08);color:#1a1a1a;border-radius:5px;text-decoration:none}
+.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 11px/1.3 system-ui,sans-serif;color:rgba(0,0,0,.55);max-width:390px}
+.dv-card{width:390px;height:844px;background:#f4f7f8;border-radius:36px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08),0 14px 34px rgba(16,40,50,.16)}
+.dv-opt:target .dv-oid{background:#0e8b9b;color:#fff}
+.dv-next{margin:24px 0 0;font:12px/1.5 system-ui,sans-serif;color:rgba(0,0,0,.5)}
+.sb{height:44px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 24px 6px;font-size:14px;font-weight:600;direction:ltr}
+</style>
+</helmet>
+
+<section class="dv-turn" id="t1">
+<div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">מסך הבית — שלוש גישות</span></div>
+<div class="dv-opts">
+
+<!-- 1a -->
+<div class="dv-opt" id="1a">
+<div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a>כרטיסים ולחצן עגול. הגישה שבאב־הטיפוס: היררכיה שקטה, מצב המכשיר בכרטיס אחד, סטטוס החיבור כתג בכותרת.</div>
+<div class="dv-card" dir="rtl">
+  <div class="sb" style="color:#16232a"><span>21:14</span><span>▮▮▮</span></div>
+  <div style="padding:6px 20px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;padding:6px 4px 16px">
+      <div>
+        <div style="font-size:13px;color:#8a999f;margin-bottom:2px">יום ראשון, 23.8.2026</div>
+        <div style="font-size:24px;font-weight:700;color:#16232a">השקיה — חצר קדמית</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:999px;background:#e6f4ec;flex:none;margin-top:14px">
+        <span style="width:8px;height:8px;border-radius:50%;background:#1f9254"></span>
+        <span style="font-size:13px;font-weight:600;color:#166b3e">מחובר</span>
+      </div>
+    </div>
+    <div style="background:#fff;border-radius:26px;padding:26px 20px 24px;box-shadow:0 1px 2px rgba(16,40,50,.06),0 8px 22px rgba(16,40,50,.05);display:flex;flex-direction:column;align-items:center">
+      <div style="display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:#eef2f3">
+        <span style="width:9px;height:9px;border-radius:50%;background:#8a999f"></span>
+        <span style="font-size:14.5px;font-weight:700;color:#3f5158">ההשקיה כבויה</span>
+      </div>
+      <div style="font-size:13.5px;color:#8a999f;margin-top:8px">המכשיר ממתין לפקודה או לתזמון</div>
+      <div style="margin-top:18px;width:176px;height:176px;border-radius:50%;border:2px solid #0e8b9b;background:#fff;color:#0b6f7c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 10px rgba(16,40,50,.08)">
+        <span style="width:34px;height:34px;border-radius:50%;border:3.5px solid currentColor;position:relative"><span style="position:absolute;top:-6px;right:50%;transform:translateX(50%);width:3.5px;height:15px;background:#fff;display:block"></span><span style="position:absolute;top:-1px;right:50%;transform:translateX(50%);width:3.5px;height:12px;background:currentColor;border-radius:2px;display:block"></span></span>
+        <span style="font-size:19px;font-weight:700">הפעלה</span>
+      </div>
+      <div style="font-size:13px;color:#8a999f;margin-top:16px">לחיצה תפעיל את ההשקיה מיד</div>
+    </div>
+    <div style="background:#fff;border-radius:22px;padding:18px;margin-top:14px;box-shadow:0 1px 2px rgba(16,40,50,.06),0 8px 22px rgba(16,40,50,.05)">
+      <div style="font-size:13px;font-weight:700;color:#8a999f;margin-bottom:12px">הפעולה הבאה</div>
+      <div style="display:flex;align-items:center;gap:14px">
+        <div style="width:52px;height:52px;border-radius:16px;background:#e2f2f4;display:flex;align-items:center;justify-content:center;flex:none;font-size:16px;font-weight:700;color:#0b6f7c">06:30</div>
+        <div style="flex:1">
+          <div style="font-size:16.5px;font-weight:700;color:#16232a;margin-bottom:3px">השקיית בוקר</div>
+          <div style="font-size:13.5px;color:#6b7d86">מחר בשעה 06:30 · הפעלה ל־20 דק׳</div>
+        </div>
+      </div>
+      <div style="margin-top:16px;height:50px;border:1.5px solid #cfe4e7;border-radius:15px;background:#f4fbfc;color:#0b6f7c;font-size:15.5px;font-weight:700;display:flex;align-items:center;justify-content:center">הוספת תזמון</div>
+    </div>
+  </div>
+  <div style="position:relative;margin-top:56px;height:76px;background:#fff;border-top:1px solid #e4eaec;display:flex;padding:0 8px 8px">
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#0e8b9b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"></path></svg><span style="font-size:11.5px;font-weight:700">בית</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#93a3a9"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg><span style="font-size:11.5px;font-weight:700">תזמונים</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#93a3a9"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M4 16h16"></path><circle cx="9" cy="8" r="2.4" fill="#fff"></circle><circle cx="15" cy="16" r="2.4" fill="#fff"></circle></svg><span style="font-size:11.5px;font-weight:700">הגדרות</span></div>
+  </div>
+</div>
+</div>
+
+<!-- 1b -->
+<div class="dv-opt" id="1b">
+<div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a>מצב המכשיר כרקע. החלק העליון צבוע לפי המצב, המתג רחב וקל להגעה באגודל, והתזמונים הבאים כרשימה דחוסה.</div>
+<div class="dv-card" dir="rtl" style="background:#fff">
+  <div style="background:#0b6f7c;color:#fff;padding:0 0 26px;border-radius:0 0 30px 30px">
+    <div class="sb" style="color:#fff"><span>21:14</span><span>▮▮▮</span></div>
+    <div style="padding:10px 24px 0">
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:rgba(255,255,255,.8)">
+        <span style="width:8px;height:8px;border-radius:50%;background:#5fd996"></span>
+        <span>מחובר למכשיר · רשת <span dir="ltr" style="unicode-bidi:isolate">Beit-Levi</span></span>
+      </div>
+      <div style="font-size:15px;color:rgba(255,255,255,.82);margin-top:22px">השקיה — חצר קדמית</div>
+      <div style="font-size:34px;font-weight:700;letter-spacing:-.6px;margin-top:2px">ההשקיה פועלת</div>
+      <div style="font-size:15px;color:rgba(255,255,255,.82);margin-top:6px">נותרו 16 דקות מתוך 20 · תיכבה ב־21:30</div>
+      <div style="margin-top:16px;height:8px;border-radius:4px;background:rgba(255,255,255,.22)"><div style="width:20%;height:100%;border-radius:4px;background:#5fd996"></div></div>
+      <div style="margin-top:22px;height:64px;border-radius:20px;background:#fff;display:flex;align-items:center;padding:6px">
+        <div style="flex:1;height:52px;border-radius:15px;background:#0b6f7c;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700">כיבוי עכשיו</div>
+        <div style="width:110px;height:52px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#0b6f7c">+10 דק׳</div>
+      </div>
+    </div>
+  </div>
+  <div style="padding:22px 24px 0">
+    <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px">
+      <span style="font-size:17px;font-weight:700;color:#16232a">התזמונים הבאים</span>
+      <span style="font-size:14px;font-weight:700;color:#0e8b9b">הוספה</span>
+    </div>
+    <div style="display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #eef2f3">
+        <span dir="ltr" style="unicode-bidi:isolate;font-size:17px;font-weight:700;color:#16232a;width:52px;font-variant-numeric:tabular-nums">06:30</span>
+        <div style="flex:1"><div style="font-size:15.5px;font-weight:600;color:#16232a">השקיית בוקר</div><div style="font-size:13px;color:#8a999f">מחר · כל יום · 20 דקות</div></div>
+        <span style="width:9px;height:9px;border-radius:50%;background:#1f9254"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #eef2f3">
+        <span dir="ltr" style="unicode-bidi:isolate;font-size:17px;font-weight:700;color:#16232a;width:52px;font-variant-numeric:tabular-nums">17:45</span>
+        <div style="flex:1"><div style="font-size:15.5px;font-weight:600;color:#16232a">ערוגות ורדים</div><div style="font-size:13px;color:#8a999f">יום שלישי · א׳ ג׳ ה׳ · 15 דקות</div></div>
+        <span style="width:9px;height:9px;border-radius:50%;background:#1f9254"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;padding:14px 0;opacity:.62">
+        <span dir="ltr" style="unicode-bidi:isolate;font-size:17px;font-weight:700;color:#16232a;width:52px;font-variant-numeric:tabular-nums">22:00</span>
+        <div style="flex:1"><div style="font-size:15.5px;font-weight:600;color:#16232a">כיבוי ביטחון</div><div style="font-size:13px;color:#8a999f">מושבת זמנית</div></div>
+        <span style="font-size:12px;font-weight:700;color:#8a999f">מושבת</span>
+      </div>
+    </div>
+  </div>
+  <div style="position:relative;margin-top:74px;height:76px;background:#fff;border-top:1px solid #e4eaec;display:flex;padding:0 8px 8px">
+    <div style="flex:1;display:flex;align-items:center;justify-content:center"><div style="display:flex;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;background:#e2f2f4;color:#0b6f7c"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"></path></svg><span style="font-size:13.5px;font-weight:700">בית</span></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#93a3a9"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg><span style="font-size:11px;font-weight:700">תזמונים</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#93a3a9"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M4 16h16"></path><circle cx="9" cy="8" r="2.4" fill="#fff"></circle><circle cx="15" cy="16" r="2.4" fill="#fff"></circle></svg><span style="font-size:11px;font-weight:700">הגדרות</span></div>
+  </div>
+</div>
+</div>
+
+<!-- 1c -->
+<div class="dv-opt" id="1c">
+<div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a>ציר היום. ההשקיה נמדדת בדקות, לכן המסך פותח בקיצורי דרך למשך זמן ובציר שמראה מה קרה היום ומה עוד צפוי.</div>
+<div class="dv-card" dir="rtl">
+  <div class="sb" style="color:#16232a"><span>21:14</span><span>▮▮▮</span></div>
+  <div style="padding:8px 20px">
+    <div style="display:flex;align-items:center;gap:8px;padding:4px 4px 14px">
+      <span style="width:8px;height:8px;border-radius:50%;background:#1f9254"></span>
+      <span style="font-size:13.5px;font-weight:600;color:#166b3e">מחובר</span>
+      <span style="font-size:13.5px;color:#8a999f">· שעון מסונכרן · יום ראשון, 23.8.2026</span>
+    </div>
+    <div style="font-size:26px;font-weight:700;color:#16232a;padding:0 4px 4px">השקיה — חצר קדמית</div>
+    <div style="font-size:15px;color:#6b7d86;padding:0 4px 18px">כבויה כרגע. ההשקיה האחרונה הסתיימה ב־06:50.</div>
+
+    <div style="background:#fff;border-radius:24px;padding:18px;box-shadow:0 1px 2px rgba(16,40,50,.06),0 8px 22px rgba(16,40,50,.05)">
+      <div style="font-size:13px;font-weight:700;color:#8a999f;margin-bottom:12px">הפעלה מהירה</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9px">
+        <div style="height:78px;border-radius:18px;background:#e9f6f8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><span dir="ltr" style="unicode-bidi:isolate;font-size:23px;font-weight:700;color:#0b6f7c">10</span><span style="font-size:12.5px;color:#0b6f7c">דקות</span></div>
+        <div style="height:78px;border-radius:18px;background:#e9f6f8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><span dir="ltr" style="unicode-bidi:isolate;font-size:23px;font-weight:700;color:#0b6f7c">20</span><span style="font-size:12.5px;color:#0b6f7c">דקות</span></div>
+        <div style="height:78px;border-radius:18px;background:#e9f6f8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><span dir="ltr" style="unicode-bidi:isolate;font-size:23px;font-weight:700;color:#0b6f7c">30</span><span style="font-size:12.5px;color:#0b6f7c">דקות</span></div>
+      </div>
+      <div style="margin-top:11px;height:58px;border-radius:18px;background:#0e8b9b;color:#fff;display:flex;align-items:center;justify-content:center;gap:9px;font-size:17px;font-weight:700;box-shadow:0 4px 14px rgba(14,139,155,.28)">
+        <span style="width:20px;height:20px;border-radius:50%;border:3px solid #fff;display:block"></span>
+        הפעלה עד לכיבוי ידני
+      </div>
+    </div>
+
+    <div style="background:#fff;border-radius:24px;padding:18px;margin-top:12px;box-shadow:0 1px 2px rgba(16,40,50,.06),0 8px 22px rgba(16,40,50,.05)">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:16px">
+        <span style="font-size:13px;font-weight:700;color:#8a999f">היום</span>
+        <span style="font-size:13.5px;font-weight:700;color:#0e8b9b">כל התזמונים</span>
+      </div>
+      <div style="position:relative;padding-right:20px">
+        <div style="position:absolute;top:6px;bottom:10px;right:5px;width:2px;background:#e7edee"></div>
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div style="position:relative;display:flex;gap:12px;align-items:baseline">
+            <span style="position:absolute;right:-19px;top:6px;width:10px;height:10px;border-radius:50%;background:#c8d2d6;border:2px solid #fff"></span>
+            <span dir="ltr" style="unicode-bidi:isolate;font-size:14px;font-weight:700;color:#8a999f;width:44px;font-variant-numeric:tabular-nums">06:30</span>
+            <span style="font-size:14.5px;color:#8a999f">השקיית בוקר · בוצע</span>
+          </div>
+          <div style="position:relative;display:flex;gap:12px;align-items:baseline">
+            <span style="position:absolute;right:-19px;top:6px;width:10px;height:10px;border-radius:50%;background:#c8d2d6;border:2px solid #fff"></span>
+            <span dir="ltr" style="unicode-bidi:isolate;font-size:14px;font-weight:700;color:#8a999f;width:44px;font-variant-numeric:tabular-nums">17:45</span>
+            <span style="font-size:14.5px;color:#8a999f">ערוגות ורדים · בוצע</span>
+          </div>
+          <div style="position:relative;display:flex;gap:12px;align-items:baseline;opacity:.6">
+            <span style="position:absolute;right:-19px;top:6px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #c8d2d6"></span>
+            <span dir="ltr" style="unicode-bidi:isolate;font-size:14px;font-weight:700;color:#6b7d86;width:44px;font-variant-numeric:tabular-nums">22:00</span>
+            <span style="font-size:14.5px;color:#6b7d86">כיבוי ביטחון · מושבת</span>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid #eef2f3;display:flex;align-items:center;gap:12px">
+        <div style="width:46px;height:46px;border-radius:14px;background:#e2f2f4;display:flex;align-items:center;justify-content:center;flex:none;font-size:13.5px;font-weight:700;color:#0b6f7c">מחר</div>
+        <div style="flex:1"><div style="font-size:15.5px;font-weight:700;color:#16232a">השקיית בוקר ב־06:30</div><div style="font-size:13px;color:#8a999f">הפעולה הבאה · 20 דקות</div></div>
+      </div>
+    </div>
+  </div>
+  <div style="position:relative;margin-top:24px;height:76px;background:#fff;border-top:1px solid #e4eaec;display:flex;padding:0 8px 8px">
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding-top:10px;color:#0e8b9b;border-top:3px solid #0e8b9b;margin-top:-1px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"></path></svg><span style="font-size:11.5px;font-weight:700">בית</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding-top:10px;color:#93a3a9"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg><span style="font-size:11.5px;font-weight:700">תזמונים</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding-top:10px;color:#93a3a9"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M4 16h16"></path><circle cx="9" cy="8" r="2.4" fill="#fff"></circle><circle cx="15" cy="16" r="2.4" fill="#fff"></circle></svg><span style="font-size:11.5px;font-weight:700">הגדרות</span></div>
+  </div>
+</div>
+</div>
+
+</div>
+<p class="dv-next">נסו: ״קחו את ציר הזמן מ־<a class="dv-oid" href="#1c">1c</a> לתוך אב־הטיפוס״ · ״<a class="dv-oid" href="#1b">1b</a> בלי הרקע הצבעוני״ · ״כיוונים נוספים למסך התזמונים״</p>
+</section>
+
+</x-dc>
+</body>
+</html>
