@@ -1,5 +1,5 @@
 import { AutoStatus } from '../../protocol/constants';
-import { isWebBluetoothAvailable } from '../../transport/WebBluetoothTransport';
+import { unsupportedReason } from '../../transport/HttpTransport';
 import { useActions } from '../actions';
 import { Notice, statusChip } from '../components';
 import { deviceView, systemName, useApp, useNow, zoneName } from '../ctx';
@@ -7,13 +7,14 @@ import { clockTime, countdown, hhmm, joinList, todayLabel, whenLabel } from '../
 import { LANG_NAMES, type Lang } from '../i18n';
 import { remainingNow, SensorsCard, sourceLabel } from './parts';
 
+/** Shown when this page was not served by a controller over HTTPS. */
 export function CompatNotice() {
   const { t } = useApp();
-  if (isWebBluetoothAvailable()) return null;
-  const insecure = typeof window !== 'undefined' && !window.isSecureContext;
+  const reason = unsupportedReason();
+  if (!reason) return null;
   return (
     <Notice title={t.compat.title}>
-      {insecure ? t.compat.insecure : t.compat.body} {t.compat.demoHint}
+      {reason === 'insecure' ? t.compat.insecure : t.compat.body} {t.compat.demoHint}
     </Notice>
   );
 }
@@ -41,6 +42,9 @@ export function Welcome() {
       <button className="btn ghost mt-s" onClick={() => go({ name: 'pair', demo: true })}>
         {t.welcome.demo}
       </button>
+      <p className="hint" style={{ marginTop: 14 }}>
+        {t.welcome.setupHint}
+      </p>
       <div className="grow" />
       <p className="foot-note">{t.welcome.foot}</p>
     </div>

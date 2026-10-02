@@ -1,6 +1,8 @@
-// Virtual controller for demo mode and tests. It speaks protocol v1 at the
-// frame level and mirrors the firmware's behaviour (firmware/src), so the whole
-// app stack above the transport runs unchanged against it.
+// Virtual controller for demo mode and tests. It speaks the local network API
+// v2 at the request/response level (one JSON body in, one JSON body out, a
+// session token alongside) and mirrors the firmware's behaviour
+// (firmware/src), so the whole app stack above the transport runs unchanged
+// against it.
 
 import { findConflict } from '../domain/schedule';
 import { decodeSchedule } from '../device/ControllerApi';
@@ -15,11 +17,12 @@ import {
   type DeviceErrorCode,
 } from '../protocol/constants';
 import { authMac, hexEqual, randomBytes, toHex } from '../protocol/crypto';
-import { chunkMessage, Reassembler } from '../protocol/framing';
 import type {
   HelloResult,
+  SessionResult,
   WireAuto,
   WireConfig,
+  WireNet,
   WireRequest,
   WireSchedule,
   WireState,
@@ -30,19 +33,28 @@ const DAY_MS = 86400000;
 const SCHEDULE_GRACE_MS = 120000;
 const SENSOR_SAMPLE_MS = 5000;
 const SENSOR_STALE_MS = 60000;
-const HEARTBEAT_MS = 10000;
-const PAIR_WINDOW_BUTTON_MS = 120000;
+const PAIR_WINDOW_BUTTON_MS = 600000;
 const PAIR_WINDOW_BOOT_MS = 300000;
+const PAIR_WINDOW_SETUP_MS = 1800000;
 const MAX_OWNERS = 4;
 const MAX_AUTH_FAILURES = 5;
 const LOCKOUT_MS = 60000;
+const MAX_LOCKOUT_MS = 900000;
 const DEDUPE_SLOTS = 8;
 const MAX_NAME_BYTES = 40;
 const MIN_VALID_EPOCH_S = 1700000000;
+const CHALLENGE_MS = 30000;
+const MAX_CHALLENGES = 8;
+const MAX_SESSIONS = 6;
+export const SESSION_IDLE_MS = 1800000;
+export const SESSION_MAX_MS = 43200000;
 
 export interface SimHardware {
   deviceId: string;
-  bleName: string;
+  /** Host name without domain, e.g. "irrig-demo01". */
+  host: string;
+  /** Per-device setup code (printed on the controller's label). */
+  setupCode: string;
   model: string;
   fw: string;
   zones: number;
@@ -94,12 +106,16 @@ interface Sensor {
 }
 
 interface Session {
-  authed: boolean;
-  nonce: string;
-  mtu: number;
-  seq: number;
-  reassembler: Reassembler;
-  cache: Map<number, Uint8Array>;
+  createdMs: number;
+  lastUsedMs: number;
+  /** Answers already sent in this session, by command id. */
+  cache: Map<number, string>;
+}
+
+interface Lockout {
+  failures: number;
+  untilMs: number;
+  nextLockMs: number;
 }
 
 class Reject extends Error {
@@ -112,18 +128,12 @@ class Reject extends Error {
 }
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
 
 function isInt(v: unknown, min: number, max: number): v is number {
   return typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 }
 
 export class SimController {
-  /** Frames from the controller to the connected phone. */
-  onNotify: ((frame: Uint8Array) => void) | null = null;
-  /** The controller side dropped the link (power cycle, factory reset). */
-  onLinkDrop: (() => void) | null = null;
-
   /** Physical valve outputs. */
   valves: boolean[] = [];
   /** Test hooks: swallow the next N answers / ignore the next N requests. */
@@ -131,9 +141,14 @@ export class SimController {
   ignoreRequests = 0;
   /** Demo only: soil moisture drifts and reacts to watering. */
   sensorModel = false;
+  /** Requests executed so far, by op (tests check that nothing was replayed). */
+  executed: string[] = [];
 
   private nv!: SimNv;
-  private session: Session | null = null;
+  private sessions = new Map<string, Session>();
+  private challenges = new Map<string, number>();
+  private lockouts = new Map<string, Lockout>();
+  private claimToken: { code: string; untilMs: number } | null = null;
   private runs: (Run | null)[] = [];
   private lastStop: StopReason[] = [];
   private autoLastEndMs: number[] = [];
@@ -145,11 +160,7 @@ export class SimController {
   private clockEpochMs = 0;
   private clockSetAtMs = 0;
   private pairingUntilMs = 0;
-  private authFailures = 0;
-  private lockedUntilMs = 0;
   private lastSampleMs = 0;
-  private lastPushMs = 0;
-  private lastSignature = '';
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -172,9 +183,8 @@ export class SimController {
     this.timer = null;
   }
 
-  /** Power loss / restart: RAM is lost, valves are OFF, the clock is invalid. */
+  /** Power loss / restart: RAM (sessions too) is lost, valves are OFF, the clock is invalid. */
   powerCycle(): void {
-    this.dropLink();
     this.dropResponses = 0;
     this.ignoreRequests = 0;
     this.boot();
@@ -182,6 +192,22 @@ export class SimController {
 
   pressPairButton(): void {
     this.pairingUntilMs = this.now() + PAIR_WINDOW_BUTTON_MS;
+  }
+
+  /**
+   * What a successful Wi-Fi setup does: a one-time claim token for the phone
+   * that ran the setup, and an open pairing window.
+   */
+  finishSetup(): string {
+    const code = toHex(randomBytes(16));
+    this.claimToken = { code, untilMs: this.now() + PAIR_WINDOW_SETUP_MS };
+    this.pairingUntilMs = this.now() + PAIR_WINDOW_SETUP_MS;
+    return code;
+  }
+
+  /** Test hook: all sessions are forgotten (as after a restart), nothing else changes. */
+  expireSessions(): void {
+    this.sessions.clear();
   }
 
   /** null = sensor unplugged or reading out of range. */
@@ -202,7 +228,10 @@ export class SimController {
   private boot(): void {
     const t = this.now();
     this.nv = this.storage.load() ?? this.defaults();
-    this.session = null;
+    this.sessions.clear();
+    this.challenges.clear();
+    this.lockouts.clear();
+    this.claimToken = null;
     this.valves = new Array(this.hw.zones).fill(false);
     this.runs = new Array(this.hw.zones).fill(null);
     this.lastStop = new Array(this.hw.zones).fill(StopReason.None);
@@ -219,8 +248,6 @@ export class SimController {
     this.lastFiredDay.clear();
     this.bootMs = t;
     this.timeValid = false;
-    this.authFailures = 0;
-    this.lockedUntilMs = 0;
     this.pairingUntilMs = this.nv.owners.length === 0 ? t + PAIR_WINDOW_BOOT_MS : 0;
     this.sample(true);
   }
@@ -251,92 +278,131 @@ export class SimController {
     this.storage.save(this.nv);
   }
 
-  // ── BLE link ───────────────────────────────────────────────────────────
+  // ── local network API (POST /api/rpc) ──────────────────────────────────
 
-  connect(): void {
-    this.session = {
-      authed: false,
-      nonce: toHex(randomBytes(NONCE_BYTES)),
-      mtu: 185,
-      seq: 0,
-      reassembler: new Reassembler(),
-      cache: new Map(),
-    };
-  }
-
-  /** The phone side closed the link. */
-  disconnect(): void {
-    this.session = null;
-  }
-
-  private dropLink(): void {
-    if (!this.session) return;
-    this.session = null;
-    this.onLinkDrop?.();
-  }
-
-  receiveFrame(frame: Uint8Array): void {
-    const session = this.session;
-    if (!session) return;
-    const message = session.reassembler.push(frame);
-    if (!message) return;
+  /**
+   * Handles one request body, as the firmware's /api/rpc handler does.
+   * `token` is the bearer token from the Authorization header, `client` the
+   * caller's address (rate limiting is per address). Returns the answer
+   * body, or null when the request or its answer is lost (test hooks).
+   */
+  handleRpc(body: string, token: string | null, client = 'phone'): string | null {
     if (this.ignoreRequests > 0) {
       this.ignoreRequests--;
-      return;
+      return null;
     }
-    let request: WireRequest;
-    try {
-      request = JSON.parse(decoder.decode(message)) as WireRequest;
-      if (!isInt(request.id, 1, 0xffffffff) || typeof request.op !== 'string') throw new Error();
-    } catch {
-      this.transmit(session, { id: 0, ok: false, e: 'BAD_REQUEST' });
-      return;
-    }
-    // Duplicate command id: answer from the cache, never execute twice.
-    let bytes = session.cache.get(request.id);
-    if (!bytes) {
-      let reply: object;
-      try {
-        const result = this.execute(session, request.op, request.a ?? {});
-        reply = result === undefined ? { id: request.id, ok: true } : { id: request.id, ok: true, r: result };
-      } catch (err) {
-        if (!(err instanceof Reject)) throw err;
-        reply = { id: request.id, ok: false, e: err.code, ...(err.detail ? { m: err.detail } : {}) };
-      }
-      bytes = encoder.encode(JSON.stringify(reply));
-      session.cache.set(request.id, bytes);
-      if (session.cache.size > DEDUPE_SLOTS) session.cache.delete(session.cache.keys().next().value as number);
-    }
+    const answer = this.answer(body, token, client);
     if (this.dropResponses > 0) {
       this.dropResponses--;
-      return;
+      return null;
     }
-    this.transmitBytes(session, bytes);
+    return answer;
   }
 
-  private transmit(session: Session, message: object): void {
-    this.transmitBytes(session, encoder.encode(JSON.stringify(message)));
+  private answer(body: string, token: string | null, client: string): string {
+    let request: WireRequest;
+    try {
+      if (encoder.encode(body).length > 4096) throw new Error();
+      request = JSON.parse(body) as WireRequest;
+      if (!isInt(request.id, 1, 0xffffffff) || typeof request.op !== 'string') throw new Error();
+    } catch {
+      return JSON.stringify({ id: 0, ok: false, e: 'BAD_REQUEST' });
+    }
+    const reply = (fn: () => unknown): string => {
+      try {
+        const result = fn();
+        return JSON.stringify(result === undefined ? { id: request.id, ok: true } : { id: request.id, ok: true, r: result });
+      } catch (err) {
+        if (!(err instanceof Reject)) throw err;
+        return JSON.stringify({ id: request.id, ok: false, e: err.code, ...(err.detail ? { m: err.detail } : {}) });
+      }
+    };
+    const a = (request.a ?? {}) as Record<string, unknown>;
+    switch (request.op) {
+      case 'hello':
+        return reply(() => this.opHello(a));
+      case 'claim':
+        return reply(() => this.opClaim(a, client));
+      case 'auth':
+        return reply(() => this.opAuth(a, client));
+    }
+    const session = token ? this.findSession(token) : null;
+    if (!session) return reply(() => this.reject(token ? 'SESSION_EXPIRED' : 'UNAUTHORIZED'));
+    // Duplicate command id within this session: answer from the cache, never execute twice.
+    const cached = session.cache.get(request.id);
+    if (cached) return cached;
+    const out = reply(() => {
+      this.executed.push(request.op);
+      return this.execute(request.op, a, token!);
+    });
+    session.cache.set(request.id, out);
+    if (session.cache.size > DEDUPE_SLOTS) session.cache.delete(session.cache.keys().next().value as number);
+    return out;
   }
 
-  private transmitBytes(session: Session, bytes: Uint8Array): void {
-    const seq = session.seq;
-    session.seq = (session.seq + 1) & 0xff;
-    for (const frame of chunkMessage(seq, bytes, session.mtu - 3)) this.onNotify?.(frame);
+  private reject(code: DeviceErrorCode): never {
+    throw new Reject(code);
+  }
+
+  private findSession(token: string): Session | null {
+    const t = this.now();
+    const session = this.sessions.get(token);
+    if (!session) return null;
+    if (t - session.lastUsedMs > SESSION_IDLE_MS || t - session.createdMs > SESSION_MAX_MS) {
+      this.sessions.delete(token);
+      return null;
+    }
+    session.lastUsedMs = t;
+    return session;
+  }
+
+  private newSession(): SessionResult {
+    const t = this.now();
+    if (this.sessions.size >= MAX_SESSIONS) {
+      // Evict the least recently used session.
+      let oldest: [string, Session] | null = null;
+      for (const entry of this.sessions) if (!oldest || entry[1].lastUsedMs < oldest[1].lastUsedMs) oldest = entry;
+      if (oldest) this.sessions.delete(oldest[0]);
+    }
+    const tok = toHex(randomBytes(16));
+    this.sessions.set(tok, { createdMs: t, lastUsedMs: t, cache: new Map() });
+    return { tok, ttl: SESSION_IDLE_MS / 1000 };
+  }
+
+  private checkLockout(client: string): void {
+    const entry = this.lockouts.get(client);
+    if (entry && this.now() < entry.untilMs) throw new Reject('LOCKED_OUT', String(Math.ceil((entry.untilMs - this.now()) / 1000)));
+  }
+
+  private recordFailure(client: string): void {
+    const entry = this.lockouts.get(client) ?? { failures: 0, untilMs: 0, nextLockMs: LOCKOUT_MS };
+    entry.failures++;
+    if (entry.failures >= MAX_AUTH_FAILURES) {
+      // Each further lockout of the same client lasts twice as long, up to 15 minutes.
+      entry.failures = 0;
+      entry.untilMs = this.now() + entry.nextLockMs;
+      entry.nextLockMs = Math.min(entry.nextLockMs * 2, MAX_LOCKOUT_MS);
+    }
+    this.lockouts.set(client, entry);
+  }
+
+  private takeChallenge(nonce: unknown): boolean {
+    if (typeof nonce !== 'string') return false;
+    const until = this.challenges.get(nonce);
+    // One use only, whatever the outcome.
+    this.challenges.delete(nonce);
+    return until !== undefined && this.now() < until;
   }
 
   // ── commands ───────────────────────────────────────────────────────────
 
-  private execute(session: Session, op: string, a: Record<string, unknown>): unknown {
+  private execute(op: string, a: Record<string, unknown>, token: string): unknown {
     switch (op) {
-      case 'hello':
-        return this.opHello(session, a);
-      case 'claim':
-        return this.opClaim(session, a);
-      case 'auth':
-        return this.opAuth(session, a);
-    }
-    if (!session.authed) throw new Reject('UNAUTHORIZED');
-    switch (op) {
+      case 'session.end':
+        this.sessions.delete(token);
+        return undefined;
+      case 'net.get':
+        return this.wireNet();
       case 'cfg.get':
         return this.wireConfig();
       case 'state.get':
@@ -378,54 +444,68 @@ export class SimController {
     }
   }
 
-  private opHello(session: Session, a: Record<string, unknown>): HelloResult {
+  private opHello(a: Record<string, unknown>): HelloResult {
     if (a.proto !== PROTOCOL_VERSION) throw new Reject('UNSUPPORTED_VERSION', String(PROTOCOL_VERSION));
+    const t = this.now();
+    for (const [nonce, until] of this.challenges) if (t >= until) this.challenges.delete(nonce);
+    if (this.challenges.size >= MAX_CHALLENGES) this.challenges.delete(this.challenges.keys().next().value as string);
+    const nonce = toHex(randomBytes(NONCE_BYTES));
+    this.challenges.set(nonce, t + CHALLENGE_MS);
     return {
       proto: PROTOCOL_VERSION,
       fw: this.hw.fw,
       model: this.hw.model,
       dev: this.hw.deviceId,
+      host: this.hw.host,
       claimed: this.nv.owners.length > 0,
-      pairing: this.now() < this.pairingUntilMs,
-      nonce: session.nonce,
-      mtu: session.mtu,
+      pairing: t < this.pairingUntilMs,
+      nonce,
     };
   }
 
-  private opClaim(session: Session, a: Record<string, unknown>): void {
+  private opClaim(a: Record<string, unknown>, client: string): SessionResult {
+    this.checkLockout(client);
     const key = a.key;
     if (typeof key !== 'string' || !/^[0-9a-f]+$/.test(key) || key.length !== KEY_BYTES * 2) {
       throw new Reject('INVALID_ARG', 'key');
     }
+    if (typeof a.code !== 'string') throw new Reject('INVALID_ARG', 'code');
+    if (this.now() >= this.pairingUntilMs) throw new Reject('PAIRING_CLOSED');
+    // Proof of physical access: the code on the label, or the token from Wi-Fi setup.
+    const code = a.code.replace(/[\s-]/g, '').toLowerCase();
+    const token = this.claimToken && this.now() < this.claimToken.untilMs ? this.claimToken.code : null;
+    if (!hexEqual(code, this.hw.setupCode) && !(token && hexEqual(code, token))) {
+      this.recordFailure(client);
+      throw new Reject('AUTH_FAILED');
+    }
     if (!this.nv.owners.includes(key)) {
-      if (this.now() >= this.pairingUntilMs) throw new Reject('PAIRING_CLOSED');
       if (this.nv.owners.length >= MAX_OWNERS) throw new Reject('OWNERS_FULL');
       this.nv.owners.push(key);
       this.storage.save(this.nv);
-      this.pairingUntilMs = 0;
     }
-    session.authed = true;
+    if (token && hexEqual(code, token)) this.claimToken = null;
+    this.pairingUntilMs = 0;
+    return this.newSession();
   }
 
-  private opAuth(session: Session, a: Record<string, unknown>): void {
-    if (this.now() < this.lockedUntilMs) throw new Reject('LOCKED_OUT');
-    const { cn, mac } = a;
-    if (typeof cn !== 'string' || typeof mac !== 'string' || cn.length !== NONCE_BYTES * 2 || mac.length !== 64) {
+  private opAuth(a: Record<string, unknown>, client: string): SessionResult {
+    this.checkLockout(client);
+    const { n, cn, mac } = a;
+    if (typeof n !== 'string' || typeof cn !== 'string' || typeof mac !== 'string' || cn.length !== NONCE_BYTES * 2 || mac.length !== 64) {
       throw new Reject('INVALID_ARG');
     }
+    // A stale challenge is not a guess: refused, but not counted towards the lockout.
+    if (!this.takeChallenge(n)) throw new Reject('BAD_CHALLENGE');
     let match = false;
     for (const key of this.nv.owners) {
-      if (hexEqual(authMac(key, session.nonce, cn), mac)) match = true;
+      if (hexEqual(authMac(key, n, cn), mac)) match = true;
     }
     if (!match) {
-      if (++this.authFailures >= MAX_AUTH_FAILURES) {
-        this.authFailures = 0;
-        this.lockedUntilMs = this.now() + LOCKOUT_MS;
-      }
+      this.recordFailure(client);
       throw new Reject('AUTH_FAILED');
     }
-    this.authFailures = 0;
-    session.authed = true;
+    this.lockouts.delete(client);
+    return this.newSession();
   }
 
   private zoneArg(z: unknown): number {
@@ -531,6 +611,7 @@ export class SimController {
     this.storage.save(this.nv);
   }
 
+  /** The app's factory reset: owners, schedules and settings. Wi-Fi settings stay (physical reset only). */
   private factoryReset(): void {
     this.nv = this.defaults();
     this.storage.save(this.nv);
@@ -573,7 +654,6 @@ export class SimController {
     this.applyTransitions();
     this.runAutomation();
     this.runSchedules();
-    this.pushStateIfNeeded();
   }
 
   private sample(force: boolean): void {
@@ -750,34 +830,19 @@ export class SimController {
     };
   }
 
-  private signature(state: WireState): string {
-    return JSON.stringify([
-      state.tv,
-      state.off,
-      state.z.map((z) => [z[0], z[2], z[4]]),
-      state.s.map((s) => [s[0], Math.round(s[1] / 10)]),
-      state.a,
-      state.nx,
-      state.f,
-      state.rev,
-    ]);
-  }
-
   private stateReply(): WireState {
-    const state = this.wireState();
-    this.lastSignature = this.signature(state);
-    this.lastPushMs = this.now();
-    return state;
+    return this.wireState();
   }
 
-  private pushStateIfNeeded(): void {
-    const session = this.session;
-    if (!session?.authed) return;
-    const state = this.wireState();
-    const signature = this.signature(state);
-    if (signature === this.lastSignature && this.now() - this.lastPushMs < HEARTBEAT_MS) return;
-    this.lastSignature = signature;
-    this.lastPushMs = this.now();
-    this.transmit(session, { ev: 'state', d: state });
+  private wireNet(): WireNet {
+    return {
+      ssid: 'HomeNet',
+      rssi: -58,
+      ip: '192.168.1.57',
+      host: this.hw.host,
+      ca: 'demo',
+      exp: Math.floor(this.now() / 1000) + 300 * 86400,
+      ts: this.timeValid ? 1 : 0,
+    };
   }
 }

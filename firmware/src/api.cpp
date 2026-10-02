@@ -5,11 +5,20 @@
 
 namespace irrig {
 
+SemaphoreHandle_t g_stateLock = nullptr;
+
 namespace {
 
 constexpr uint8_t MAX_AUTH_FAILURES = 5;
-constexpr int64_t LOCKOUT_MS = 60000;
-constexpr int64_t HEARTBEAT_MS = 10000;
+constexpr uint32_t LOCKOUT_MS = 60000;
+constexpr uint32_t MAX_LOCKOUT_MS = 900000;
+constexpr int64_t CHALLENGE_MS = 30000;
+constexpr int64_t SESSION_IDLE_MS = 30LL * 60 * 1000;
+constexpr int64_t SESSION_MAX_MS = 12LL * 3600 * 1000;
+// Across all clients: this many failures within the window pause authentication.
+constexpr uint16_t GLOBAL_MAX_FAILURES = 30;
+constexpr int64_t GLOBAL_WINDOW_MS = 10LL * 60 * 1000;
+constexpr int64_t GLOBAL_LOCK_MS = 5LL * 60 * 1000;
 
 const char* errorCode(Result r) {
   switch (r) {
@@ -22,6 +31,17 @@ const char* errorCode(Result r) {
     case RES_UNSUPPORTED: return "UNSUPPORTED";
     default: return nullptr;
   }
+}
+
+/** HTTP status for an error code (the body always carries the details). */
+int httpStatus(const char* error) {
+  if (!error) return 200;
+  if (!strcmp(error, "BAD_REQUEST") || !strcmp(error, "TOO_LARGE")) return 400;
+  if (!strcmp(error, "UNAUTHORIZED") || !strcmp(error, "SESSION_EXPIRED")) return 401;
+  if (!strcmp(error, "AUTH_FAILED") || !strcmp(error, "PAIRING_CLOSED") || !strcmp(error, "BAD_CHALLENGE")) return 403;
+  if (!strcmp(error, "LOCKED_OUT")) return 429;
+  if (!strcmp(error, "UNKNOWN_OP")) return 404;
+  return 409;
 }
 
 int hexNibble(char ch) {
@@ -53,6 +73,27 @@ String toHex(const uint8_t* data, size_t length) {
   return s;
 }
 
+bool equalConstantTime(const uint8_t* a, const uint8_t* b, size_t length) {
+  uint8_t diff = 0;
+  for (size_t i = 0; i < length; i++) diff |= a[i] ^ b[i];
+  return diff == 0;
+}
+
+/** Setup code as typed: spaces and dashes removed, lower case. */
+String normaliseCode(const char* code) {
+  String s;
+  for (const char* p = code; *p && s.length() < 40; p++) {
+    if (*p == ' ' || *p == '-') continue;
+    s += (char)tolower((unsigned char)*p);
+  }
+  return s;
+}
+
+bool equalString(const String& a, const String& b) {
+  if (a.length() != b.length() || a.length() == 0) return false;
+  return equalConstantTime((const uint8_t*)a.c_str(), (const uint8_t*)b.c_str(), a.length());
+}
+
 /** Integer argument within [lo, hi]; false when missing, non-integer or out of range. */
 bool intArg(JsonVariantConst v, long lo, long hi, long* out) {
   if (!v.is<long>()) return false;
@@ -60,6 +101,12 @@ bool intArg(JsonVariantConst v, long lo, long hi, long* out) {
   if (value < lo || value > hi) return false;
   *out = value;
   return true;
+}
+
+std::string errorBody(uint32_t id, const char* error) {
+  char buf[96];
+  snprintf(buf, sizeof(buf), "{\"id\":%lu,\"ok\":false,\"e\":\"%s\"}", (unsigned long)id, error);
+  return buf;
 }
 
 }  // namespace
@@ -71,48 +118,164 @@ String Api::deviceId() {
   return String(buf);
 }
 
-void Api::begin() {
+String Api::hostName() {
+  String id = deviceId();
+  id.toLowerCase();
+  return String(HOSTNAME_PREFIX) + id;
+}
+
+void Api::begin(const String& setupCode) {
+  setupCode_ = setupCode;
   // A controller nobody owns yet accepts its first owner right after power-up.
   if (c_.ownerCount() == 0) openPairingWindow(PAIRING_WINDOW_BOOT_S);
-}
-
-void Api::onConnect(uint16_t mtu) {
-  connected_ = true;
-  authed_ = false;
-  mtu_ = mtu;
-  esp_fill_random(nonce_, sizeof(nonce_));
-  for (Cached& entry : cache_) {
-    entry.id = 0;
-    entry.response.clear();
-  }
-  cacheNext_ = 0;
-}
-
-void Api::onDisconnect() {
-  connected_ = false;
-  authed_ = false;
 }
 
 void Api::openPairingWindow(uint32_t seconds) { pairingUntilMs_ = nowMs() + (int64_t)seconds * 1000; }
 
 bool Api::pairingOpen() const { return nowMs() < pairingUntilMs_; }
 
-std::string Api::handle(const uint8_t* data, size_t length) {
+String Api::issueClaimToken(uint32_t seconds) {
+  esp_fill_random(claimToken_, sizeof(claimToken_));
+  claimTokenUntilMs_ = nowMs() + (int64_t)seconds * 1000;
+  openPairingWindow(seconds);
+  return toHex(claimToken_, sizeof(claimToken_));
+}
+
+void Api::endAllSessions() {
+  for (Session& s : sessions_) s = Session{};
+}
+
+// ── sessions, challenges, lockouts ─────────────────────────────────────────
+
+Api::Session* Api::findSession(const char* bearer) {
+  uint8_t token[TOKEN_BYTES];
+  if (!parseHex(bearer, token, sizeof(token))) return nullptr;
+  const int64_t t = nowMs();
+  for (Session& s : sessions_) {
+    if (!s.used || !equalConstantTime(s.token, token, sizeof(token))) continue;
+    if (t - s.lastUsedMs > SESSION_IDLE_MS || t - s.createdMs > SESSION_MAX_MS) {
+      s = Session{};
+      return nullptr;
+    }
+    s.lastUsedMs = t;
+    return &s;
+  }
+  return nullptr;
+}
+
+void Api::newSession(JsonDocument& res) {
+  // A free slot, else the least recently used one.
+  Session* slot = &sessions_[0];
+  for (Session& s : sessions_) {
+    if (!s.used) {
+      slot = &s;
+      break;
+    }
+    if (s.lastUsedMs < slot->lastUsedMs) slot = &s;
+  }
+  *slot = Session{};
+  slot->used = true;
+  esp_fill_random(slot->token, sizeof(slot->token));
+  slot->createdMs = slot->lastUsedMs = nowMs();
+  JsonObject r = res["r"].to<JsonObject>();
+  r["tok"] = toHex(slot->token, sizeof(slot->token));
+  r["ttl"] = (uint32_t)(SESSION_IDLE_MS / 1000);
+}
+
+bool Api::takeChallenge(const uint8_t* nonce) {
+  const int64_t t = nowMs();
+  for (Challenge& c : challenges_) {
+    if (c.untilMs == 0 || !equalConstantTime(c.nonce, nonce, NONCE_BYTES)) continue;
+    const bool fresh = t < c.untilMs;
+    c = Challenge{};  // one use only, whatever the outcome
+    return fresh;
+  }
+  return false;
+}
+
+const char* Api::checkLockout(uint32_t client, String& detail) {
+  const int64_t t = nowMs();
+  int64_t until = t < globalLockUntilMs_ ? globalLockUntilMs_ : 0;
+  for (const ClientLock& c : clients_) {
+    if (c.ip == client && t < c.untilMs && c.untilMs > until) until = c.untilMs;
+  }
+  if (!until) return nullptr;
+  detail = String((uint32_t)((until - t + 999) / 1000));
+  return "LOCKED_OUT";
+}
+
+void Api::recordFailure(uint32_t client) {
+  const int64_t t = nowMs();
+  if (t - globalWindowMs_ > GLOBAL_WINDOW_MS) {
+    globalWindowMs_ = t;
+    globalFailures_ = 0;
+  }
+  if (++globalFailures_ >= GLOBAL_MAX_FAILURES) {
+    globalFailures_ = 0;
+    globalLockUntilMs_ = t + GLOBAL_LOCK_MS;
+    Serial.println("Authentication paused: too many failures from the network");
+  }
+  ClientLock* slot = nullptr;
+  for (ClientLock& c : clients_) {
+    if (c.ip == client) {
+      slot = &c;
+      break;
+    }
+  }
+  if (!slot) {
+    slot = &clients_[0];
+    for (ClientLock& c : clients_) {
+      if (c.lastMs < slot->lastMs) slot = &c;
+    }
+    *slot = ClientLock{ client, 0, 0, LOCKOUT_MS, t };
+  }
+  slot->lastMs = t;
+  if (++slot->failures >= MAX_AUTH_FAILURES) {
+    // Each further lockout of the same client lasts twice as long, up to 15 minutes.
+    slot->failures = 0;
+    slot->untilMs = t + slot->nextLockMs;
+    slot->nextLockMs = min(slot->nextLockMs * 2, MAX_LOCKOUT_MS);
+  }
+}
+
+void Api::clearFailures(uint32_t client) {
+  for (ClientLock& c : clients_) {
+    if (c.ip == client) c = ClientLock{};
+  }
+}
+
+// ── requests ───────────────────────────────────────────────────────────────
+
+Api::Reply Api::handle(const char* body, size_t length, const char* bearer, uint32_t client) {
+  if (length > MAX_MESSAGE_SIZE) return { errorBody(0, "TOO_LARGE"), 400 };
   JsonDocument req;
-  const DeserializationError parseError = deserializeJson(req, data, length);
+  const DeserializationError parseError = deserializeJson(req, body, length);
   const uint32_t id = req["id"] | 0UL;
   const char* op = req["op"] | "";
-  if (parseError || id == 0 || op[0] == '\0') return "{\"id\":0,\"ok\":false,\"e\":\"BAD_REQUEST\"}";
+  if (parseError || !req.is<JsonObject>() || id == 0 || op[0] == '\0') return { errorBody(0, "BAD_REQUEST"), 400 };
 
-  // Duplicate command id: answer from the cache, never execute twice.
-  for (const Cached& entry : cache_) {
-    if (entry.id == id) return entry.response;
+  const bool open = !strcmp(op, "hello") || !strcmp(op, "claim") || !strcmp(op, "auth");
+  Session* session = nullptr;
+  if (!open) {
+    session = findSession(bearer);
+    if (!session) {
+      const char* error = (bearer && bearer[0]) ? "SESSION_EXPIRED" : "UNAUTHORIZED";
+      return { errorBody(id, error), 401 };
+    }
+    // Duplicate command id within this session: answer from the cache, never execute twice.
+    for (const Cached& entry : session->cache) {
+      if (entry.id == id && !entry.response.empty()) return { entry.response, 200 };
+    }
   }
 
   JsonDocument res;
   res["id"] = id;
   String detail;
-  const char* error = dispatch(op, req["a"].as<JsonObjectConst>(), res, detail);
+  const char* error = nullptr;
+  if (!strcmp(op, "hello")) error = opHello(req["a"].as<JsonObjectConst>(), res, detail);
+  else if (!strcmp(op, "claim")) error = opClaim(req["a"].as<JsonObjectConst>(), res, client, detail);
+  else if (!strcmp(op, "auth")) error = opAuth(req["a"].as<JsonObjectConst>(), res, client, detail);
+  else error = dispatch(op, req["a"].as<JsonObjectConst>(), res, detail, session);
   if (error) {
     res.remove("r");
     res["ok"] = false;
@@ -124,19 +287,24 @@ std::string Api::handle(const uint8_t* data, size_t length) {
   std::string out;
   serializeJson(res, out);
   // Large answers are plain reads, which are harmless to execute again.
-  if (out.size() <= CACHE_MAX_BYTES) {
-    cache_[cacheNext_] = { id, out };
-    cacheNext_ = (cacheNext_ + 1) % CACHE_SLOTS;
+  if (session && session->used && out.size() <= CACHE_MAX_BYTES) {
+    session->cache[session->cacheNext] = { id, out };
+    session->cacheNext = (session->cacheNext + 1) % CACHE_SLOTS;
   }
-  return out;
+  return { out, httpStatus(error) };
 }
 
-const char* Api::dispatch(const char* op, JsonObjectConst a, JsonDocument& res, String& detail) {
-  if (!strcmp(op, "hello")) return opHello(a, res, detail);
-  if (!strcmp(op, "claim")) return opClaim(a);
-  if (!strcmp(op, "auth")) return opAuth(a);
-  if (!authed_) return "UNAUTHORIZED";
-
+const char* Api::dispatch(const char* op, JsonObjectConst a, JsonDocument& res, String& detail, Session* session) {
+  if (!strcmp(op, "session.end")) {
+    *session = Session{};
+    return nullptr;
+  }
+  if (!strcmp(op, "net.get")) {
+    JsonObject r = res["r"].to<JsonObject>();
+    if (netInfo) netInfo(r);
+    r["ts"] = (uint8_t)c_.timeSource();
+    return nullptr;
+  }
   if (!strcmp(op, "cfg.get")) {
     writeConfig(res["r"].to<JsonObject>());
     return nullptr;
@@ -229,7 +397,8 @@ const char* Api::dispatch(const char* op, JsonObjectConst a, JsonDocument& res, 
     return errorCode(c_.setZoneName((uint8_t)zone, name));
   }
   if (!strcmp(op, "factory.reset")) {
-    // Answer first; the main loop wipes and restarts shortly after.
+    // Answer first; the main loop wipes and restarts shortly after. Wi-Fi
+    // settings and certificates stay: a network reset needs the button.
     c_.stopAll();
     resetAtMs_ = nowMs() + 400;
     return nullptr;
@@ -243,59 +412,76 @@ const char* Api::opHello(JsonObjectConst a, JsonDocument& res, String& detail) {
     detail = String(PROTOCOL_VERSION);
     return "UNSUPPORTED_VERSION";
   }
+  Challenge& c = challenges_[challengeNext_];
+  challengeNext_ = (challengeNext_ + 1) % MAX_CHALLENGES;
+  esp_fill_random(c.nonce, sizeof(c.nonce));
+  c.untilMs = nowMs() + CHALLENGE_MS;
+
   JsonObject r = res["r"].to<JsonObject>();
   r["proto"] = PROTOCOL_VERSION;
   r["fw"] = FIRMWARE_VERSION;
   r["model"] = BOARD_MODEL;
   r["dev"] = deviceId();
+  r["host"] = hostName();
   r["claimed"] = c_.ownerCount() > 0;
   r["pairing"] = pairingOpen();
-  r["nonce"] = toHex(nonce_, sizeof(nonce_));
-  r["mtu"] = mtu_;
+  r["nonce"] = toHex(c.nonce, sizeof(c.nonce));
   return nullptr;
 }
 
-const char* Api::opClaim(JsonObjectConst a) {
+const char* Api::opClaim(JsonObjectConst a, JsonDocument& res, uint32_t client, String& detail) {
+  if (const char* locked = checkLockout(client, detail)) return locked;
   uint8_t key[KEY_BYTES];
-  if (!parseHex(a["key"] | (const char*)nullptr, key, sizeof(key))) return "INVALID_ARG";
-  if (!c_.hasOwner(key)) {
-    // New owners are only accepted while someone has physical access.
-    if (!pairingOpen()) return "PAIRING_CLOSED";
-    if (c_.addOwner(key) != RES_OK) return "OWNERS_FULL";
-    pairingUntilMs_ = 0;
+  const char* code = a["code"] | (const char*)nullptr;
+  if (!parseHex(a["key"] | (const char*)nullptr, key, sizeof(key)) || !code) return "INVALID_ARG";
+  // New owners are only accepted while someone has physical access…
+  if (!pairingOpen()) return "PAIRING_CLOSED";
+  // …and can prove it: the code on the label, or the token from Wi-Fi setup.
+  const String typed = normaliseCode(code);
+  bool tokenOk = false;
+  uint8_t token[sizeof(claimToken_)];
+  if (nowMs() < claimTokenUntilMs_ && parseHex(typed.c_str(), token, sizeof(token))) {
+    tokenOk = equalConstantTime(token, claimToken_, sizeof(token));
   }
-  authed_ = true;
+  if (!tokenOk && !equalString(typed, setupCode_)) {
+    recordFailure(client);
+    return "AUTH_FAILED";
+  }
+  if (!c_.hasOwner(key) && c_.addOwner(key) != RES_OK) return "OWNERS_FULL";
+  if (tokenOk) claimTokenUntilMs_ = 0;  // one use only
+  pairingUntilMs_ = 0;
+  clearFailures(client);
+  newSession(res);
   return nullptr;
 }
 
-const char* Api::opAuth(JsonObjectConst a) {
-  if (nowMs() < lockedUntilMs_) return "LOCKED_OUT";
+const char* Api::opAuth(JsonObjectConst a, JsonDocument& res, uint32_t client, String& detail) {
+  if (const char* locked = checkLockout(client, detail)) return locked;
   uint8_t message[NONCE_BYTES * 2];
   uint8_t proof[32];
-  memcpy(message, nonce_, NONCE_BYTES);
-  if (!parseHex(a["cn"] | (const char*)nullptr, message + NONCE_BYTES, NONCE_BYTES) ||
+  if (!parseHex(a["n"] | (const char*)nullptr, message, NONCE_BYTES) ||
+      !parseHex(a["cn"] | (const char*)nullptr, message + NONCE_BYTES, NONCE_BYTES) ||
       !parseHex(a["mac"] | (const char*)nullptr, proof, sizeof(proof))) {
     return "INVALID_ARG";
   }
+  // The challenge must be one this controller issued, unused and recent. A
+  // stale one is not a guess (nothing was checked), so it does not count
+  // towards the lockout — otherwise flooding `hello` could lock owners out.
+  if (!takeChallenge(message)) return "BAD_CHALLENGE";
   // Proof of key possession: HMAC-SHA256(ownerKey, controllerNonce || clientNonce).
   const mbedtls_md_info_t* sha256 = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
   bool match = false;
   for (uint8_t i = 0; i < c_.ownerCount(); i++) {
     uint8_t expected[32];
     if (mbedtls_md_hmac(sha256, c_.ownerKey(i), KEY_BYTES, message, sizeof(message), expected) != 0) continue;
-    uint8_t diff = 0;
-    for (uint8_t k = 0; k < sizeof(expected); k++) diff |= expected[k] ^ proof[k];
-    if (diff == 0) match = true;
+    if (equalConstantTime(expected, proof, sizeof(proof))) match = true;
   }
   if (!match) {
-    if (++authFailures_ >= MAX_AUTH_FAILURES) {
-      authFailures_ = 0;
-      lockedUntilMs_ = nowMs() + LOCKOUT_MS;
-    }
+    recordFailure(client);
     return "AUTH_FAILED";
   }
-  authFailures_ = 0;
-  authed_ = true;
+  clearFailures(client);
+  newSession(res);
   return nullptr;
 }
 
@@ -413,53 +599,6 @@ void Api::writeState(JsonObject r) {
   rev.add(c_.revSchedules());
   rev.add(c_.revAutomation());
   rev.add(c_.revConfig());
-
-  lastSignature_ = stateSignature();
-  lastPushMs_ = t;
-}
-
-/** Hash of everything whose change is worth telling the phone about right away. */
-uint32_t Api::stateSignature() {
-  uint32_t h = 2166136261UL;
-  auto mix = [&h](uint32_t v) {
-    for (uint8_t i = 0; i < 4; i++) {
-      h ^= (v >> (i * 8)) & 0xFF;
-      h *= 16777619UL;
-    }
-  };
-  mix(c_.timeValid());
-  mix((uint32_t)c_.utcOffsetMin());
-  for (uint8_t z = 0; z < ZONE_COUNT; z++) {
-    mix(c_.run(z).on);
-    mix(c_.run(z).source);
-    mix(c_.lastStop(z));
-    mix(c_.autoStatus(z));
-  }
-  for (uint8_t i = 0; i < SENSOR_COUNT; i++) {
-    mix(c_.sensorStatus(i));
-    mix((uint32_t)lroundf(c_.sensor(i).value));
-  }
-  uint16_t nextId = 0;
-  uint32_t nextAt = 0;
-  if (c_.nextScheduled(&nextId, &nextAt)) {
-    mix(nextId);
-    mix(nextAt);
-  }
-  mix(c_.revSchedules());
-  mix(c_.revAutomation());
-  mix(c_.revConfig());
-  return h;
-}
-
-std::string Api::pollStateEvent() {
-  if (!connected_ || !authed_) return std::string();
-  if (stateSignature() == lastSignature_ && nowMs() - lastPushMs_ < HEARTBEAT_MS) return std::string();
-  JsonDocument doc;
-  doc["ev"] = "state";
-  writeState(doc["d"].to<JsonObject>());
-  std::string out;
-  serializeJson(doc, out);
-  return out;
 }
 
 }  // namespace irrig

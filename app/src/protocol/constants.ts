@@ -1,20 +1,10 @@
-// BLE contract v1 — keep in sync with firmware/include/protocol_ids.h and docs/PROTOCOL.md.
+// Local network API v2 — keep in sync with firmware/include/protocol_ids.h and docs/PROTOCOL.md.
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
-export const SERVICE_UUID = '8f1d0001-7a4c-4e2b-9b6d-2c5a1e3f4a50';
-/** App → controller frames (write with response). */
-export const RX_UUID = '8f1d0002-7a4c-4e2b-9b6d-2c5a1e3f4a50';
-/** Controller → app frames (notify). */
-export const TX_UUID = '8f1d0003-7a4c-4e2b-9b6d-2c5a1e3f4a50';
-
-/** Frame header: [message seq, chunk index, flags]. */
-export const FRAME_HEADER_SIZE = 3;
-export const FRAME_FLAG_LAST = 0x01;
-/** Safe frame size before the controller reports its negotiated ATT MTU (23 − 3). */
-export const DEFAULT_FRAME_SIZE = 20;
-/** Upper bound for frames the app writes even when the MTU is larger. */
-export const MAX_FRAME_SIZE = 180;
+/** The single request/response endpoint on the controller (HTTPS, same origin as the app). */
+export const RPC_PATH = '/api/rpc';
+/** Largest request or response body either side accepts. */
 export const MAX_MESSAGE_SIZE = 4096;
 
 export const KEY_BYTES = 32;
@@ -26,7 +16,9 @@ export type DeviceErrorCode =
   | 'UNSUPPORTED_VERSION'
   | 'UNKNOWN_OP'
   | 'UNAUTHORIZED'
+  | 'SESSION_EXPIRED'
   | 'AUTH_FAILED'
+  | 'BAD_CHALLENGE'
   | 'LOCKED_OUT'
   | 'PAIRING_CLOSED'
   | 'OWNERS_FULL'
@@ -40,8 +32,12 @@ export type DeviceErrorCode =
   | 'TOO_LARGE'
   | 'INTERNAL';
 
-/** Error codes raised locally by the app when no controller answer exists. */
-export type LocalErrorCode = 'TIMEOUT' | 'DISCONNECTED' | 'NOT_CONNECTED' | 'PROTOCOL';
+/**
+ * Error codes raised locally by the app when no controller answer exists.
+ * TIMEOUT and UNREACHABLE mean the request may or may not have reached the
+ * controller; NOT_CONNECTED means it was never sent.
+ */
+export type LocalErrorCode = 'TIMEOUT' | 'UNREACHABLE' | 'DISCONNECTED' | 'NOT_CONNECTED' | 'PROTOCOL';
 
 export type ErrorCode = DeviceErrorCode | LocalErrorCode;
 

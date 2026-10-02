@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Chip, Notice } from '../components';
 import { errorText, fitBytes, useApp } from '../ctx';
 import { CompatNotice } from './Home';
@@ -8,22 +8,30 @@ const ORDER: Step[] = ['intro', 'progress', 'claim', 'details', 'done'];
 
 function phoneLabel(): string {
   const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-  const match = /Android [\d.]+; ([^)]+)\)/.exec(ua);
-  return (match ? match[1] : 'web').slice(0, 24);
+  const android = /Android [\d.]+; ([^)]+)\)/.exec(ua);
+  if (android) return android[1].slice(0, 24);
+  if (/iPhone/.test(ua)) return 'iPhone';
+  if (/iPad/.test(ua)) return 'iPad';
+  return 'web';
 }
 
-/** Add-device flow: choose a controller, connect, confirm ownership, name it. */
+/** Register-this-phone flow: contact the controller, confirm ownership, name it. */
 export function Pairing({ demo }: { demo?: boolean }) {
   const { store, state, t, back, tab, demo: demoConnector, setCurrentId } = useApp();
   const status = state.conn.status;
+  const isDemo = demo || state.conn.demo;
+  const claimCode = state.conn.claimCode;
   const [step, setStep] = useState<Step>(status === 'needs-claim' ? 'claim' : 'intro');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
   const [zones, setZones] = useState<string[]>([]);
   const [nameError, setNameError] = useState(false);
-  const isDemo = demo || state.conn.demo;
+  const autoStarted = useRef(false);
+  const autoClaimed = useRef(false);
+  const address = store.address(isDemo ? 'demo' : 'wifi');
 
   // The connection status drives the automatic steps.
   useEffect(() => {
@@ -35,15 +43,16 @@ export function Pairing({ demo }: { demo?: boolean }) {
       setLocation(saved?.location ?? '');
       setZones(live?.config.zoneNames ?? []);
       if (saved) setCurrentId(saved.deviceId);
+      // Already registered: a token handed over by Wi-Fi setup is not needed any more.
+      if (store.getState().conn.claimCode) store.setClaimCode(null);
       // A controller that was already set up on this phone needs no naming step.
       setStep(saved?.name ? 'done' : 'details');
     }
-    // The link dropped while waiting for the pairing button. (A failure during
-    // 'progress' is reported by search() itself.)
+    // The controller stopped answering while waiting for ownership.
     if (step === 'claim' && status === 'idle') setStep('intro');
   }, [step, status, store, setCurrentId]);
 
-  // While waiting for the pairing button, keep asking whether the window is open.
+  // While waiting for the button press, keep asking whether the window is open.
   useEffect(() => {
     if (step !== 'claim') return;
     const timer = setInterval(() => void store.refreshPairing().catch(() => undefined), 2000);
@@ -54,24 +63,38 @@ export function Pairing({ demo }: { demo?: boolean }) {
     setError('');
     setStep('progress');
     try {
-      await store.pair(isDemo ? 'demo' : 'ble');
+      await store.pair(isDemo ? 'demo' : 'wifi');
     } catch (err) {
       setError(errorText(err, t));
       setStep('intro');
     }
   };
 
-  const claim = async (): Promise<void> => {
+  const claim = async (proof: string): Promise<void> => {
     setError('');
     setBusy(true);
     try {
-      await store.claim(phoneLabel());
+      await store.claim(phoneLabel(), proof);
     } catch (err) {
       setError(errorText(err, t));
     } finally {
       setBusy(false);
     }
   };
+
+  // Arrived from Wi-Fi setup with a one-time token: connect and claim without typing.
+  useEffect(() => {
+    if (!claimCode) return;
+    if (step === 'intro' && !autoStarted.current) {
+      autoStarted.current = true;
+      void search();
+    }
+    if (step === 'claim' && !autoClaimed.current) {
+      autoClaimed.current = true;
+      void claim(claimCode);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claimCode, step]);
 
   const saveDetails = async (): Promise<void> => {
     const deviceId = store.getState().conn.deviceId;
@@ -107,11 +130,13 @@ export function Pairing({ demo }: { demo?: boolean }) {
 
   const index = ORDER.indexOf(step);
   const progress = [
-    { label: t.pair.stepPicked, done: status !== 'idle', busy: status === 'idle' },
-    { label: t.pair.stepLink, done: status === 'handshake' || status === 'needs-claim' || status === 'connected', busy: status === 'connecting' },
+    { label: t.pair.stepPicked, done: true, busy: false },
+    { label: t.pair.stepLink, done: status === 'needs-claim' || status === 'connected' || !!state.conn.deviceId, busy: status === 'connecting' || status === 'handshake' },
     { label: t.pair.stepHello, done: status === 'needs-claim' || status === 'connected', busy: status === 'handshake' && !state.conn.deviceId },
     { label: t.pair.stepAuth, done: status === 'connected', busy: status === 'handshake' && !!state.conn.deviceId },
   ];
+  const cleanCode = code.replace(/[\s-]/g, '');
+  const demoCode = isDemo ? demoConnector.sim.hw.setupCode : '';
 
   return (
     <div className="screen flow wiz">
@@ -130,7 +155,7 @@ export function Pairing({ demo }: { demo?: boolean }) {
       {step === 'intro' && (
         <>
           <h2>{t.pair.introTitle}</h2>
-          <p className="lead">{t.pair.introBody}</p>
+          <p className="lead">{t.pair.introBody(`\u2068${address || '—'}\u2069`)}</p>
           <div className="card flat steps">
             <div className="step">
               <span className="n">1</span>
@@ -142,10 +167,7 @@ export function Pairing({ demo }: { demo?: boolean }) {
             </div>
             <div className="step">
               <span className="n">3</span>
-              <span>
-                {t.pair.intro3('')}
-                <b className="ltr">Irrig-</b>
-              </span>
+              <span>{t.pair.intro3}</span>
             </div>
           </div>
           {!isDemo && (
@@ -179,7 +201,11 @@ export function Pairing({ demo }: { demo?: boolean }) {
       {step === 'claim' && (
         <>
           <h2>{t.pair.claimTitle}</h2>
-          <p className="lead">{t.pair.claimBody}</p>
+          {claimCode ? (
+            <p className="lead">{t.pair.claimFromSetup}</p>
+          ) : (
+            <p className="lead">{t.pair.claimBody}</p>
+          )}
           {state.conn.keyRejected && (
             <div style={{ marginBottom: 12 }}>
               <Notice>{t.pair.claimRejected}</Notice>
@@ -201,6 +227,27 @@ export function Pairing({ demo }: { demo?: boolean }) {
               </button>
             )}
           </div>
+          {!(claimCode) && (
+            <div className="card flat">
+              <label className="field-label" htmlFor="setup-code">
+                {t.pair.code}
+              </label>
+              <input
+                id="setup-code"
+                className="input ltr"
+                value={code}
+                maxLength={20}
+                autoCapitalize="none"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={t.pair.codePh}
+                onChange={(e) => setCode(e.target.value)}
+              />
+              <div className="hint">{t.pair.codeHint}</div>
+              {isDemo && <div className="hint">{t.pair.demoCode(demoCode)}</div>}
+            </div>
+          )}
         </>
       )}
 
@@ -247,6 +294,7 @@ export function Pairing({ demo }: { demo?: boolean }) {
           <div className="ok">✓</div>
           <span className="h">{t.pair.doneTitle}</span>
           <span className="b">{t.pair.doneBody}</span>
+          {!isDemo && address && <span className="b">{t.pair.doneBookmark(address)}</span>}
         </div>
       )}
 
@@ -268,7 +316,11 @@ export function Pairing({ demo }: { demo?: boolean }) {
         </button>
       )}
       {step === 'claim' && (
-        <button className="btn primary" disabled={busy} onClick={() => void claim()}>
+        <button
+          className="btn primary"
+          disabled={busy || (!(claimCode) && cleanCode.length < 8)}
+          onClick={() => void claim(claimCode ? claimCode : cleanCode)}
+        >
           {t.pair.claim}
         </button>
       )}

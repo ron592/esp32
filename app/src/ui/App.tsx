@@ -9,6 +9,7 @@ import { Home, Welcome } from './screens/Home';
 import { Pairing } from './screens/Pairing';
 import { ScheduleForm, Schedules } from './screens/Schedules';
 import { Settings } from './screens/Settings';
+import { Setup } from './screens/Setup';
 import { SystemDetail } from './screens/SystemDetail';
 import { SystemEdit, Systems } from './screens/Systems';
 
@@ -40,10 +41,15 @@ interface Dialog extends ConfirmOptions {
   resolve: (value: boolean | string | null) => void;
 }
 
-export function App({ store, demo }: { store: AppStore; demo: DemoConnector }) {
+/**
+ * `setup`: the page is served by a controller in Wi-Fi setup mode (plain HTTP
+ * on its temporary access point); only the setup wizard is shown then.
+ */
+export function App({ store, demo, setup = false }: { store: AppStore; demo: DemoConnector; setup?: boolean }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [lang, setLangState] = useState<Lang>(() => (readStored(LANG_KEY) === 'en' ? 'en' : 'he'));
-  const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
+  // Arriving from Wi-Fi setup with a claim token opens the registration flow directly.
+  const [stack, setStack] = useState<Route[]>(() => (state.conn.claimCode ? [{ name: 'home' }, { name: 'pair' }] : [{ name: 'home' }]));
   const [toast, setToast] = useState<Toast | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [dialogInput, setDialogInput] = useState('');
@@ -147,7 +153,8 @@ export function App({ store, demo }: { store: AppStore; demo: DemoConnector }) {
   const welcome = route.name === 'home' && saved.length === 0;
   const showNav = isTab && !welcome;
   const current = saved.find((d) => d.deviceId === currentId);
-  const demoActive = state.conn.demo && state.conn.status !== 'idle' ? true : !!current?.demo && route.name !== 'pair';
+  const demoActive =
+    route.name === 'setup' || (state.conn.demo && state.conn.status !== 'idle') ? true : !!current?.demo && route.name !== 'pair';
 
   const closeDialog = (value: boolean | string | null): void => {
     dialog?.resolve(value);
@@ -155,6 +162,15 @@ export function App({ store, demo }: { store: AppStore; demo: DemoConnector }) {
   };
 
   let screen: JSX.Element;
+  if (setup) {
+    return (
+      <Ctx.Provider value={ctx}>
+        <div className="app" dir={t.dir}>
+          <Setup />
+        </div>
+      </Ctx.Provider>
+    );
+  }
   switch (route.name) {
     case 'home':
       screen = welcome ? <Welcome /> : <Home />;
@@ -170,6 +186,9 @@ export function App({ store, demo }: { store: AppStore; demo: DemoConnector }) {
       break;
     case 'pair':
       screen = <Pairing demo={route.demo} />;
+      break;
+    case 'setup':
+      screen = <Setup demo={route.demo} />;
       break;
     case 'system':
       screen = <SystemDetail id={route.id} />;
@@ -206,7 +225,16 @@ export function App({ store, demo }: { store: AppStore; demo: DemoConnector }) {
           </div>
         )}
 
-        {demoPanel && <DemoPanel demo={demo} onClose={() => setDemoPanel(false)} />}
+        {demoPanel && (
+          <DemoPanel
+            demo={demo}
+            onClose={() => setDemoPanel(false)}
+            onSetup={() => {
+              setDemoPanel(false);
+              go({ name: 'setup', demo: true });
+            }}
+          />
+        )}
 
         {dialog && (
           <div className="overlay center">
@@ -237,7 +265,7 @@ export function App({ store, demo }: { store: AppStore; demo: DemoConnector }) {
 }
 
 /** Fault scenarios for the simulated controller (demo mode only). */
-function DemoPanel({ demo, onClose }: { demo: DemoConnector; onClose: () => void }) {
+function DemoPanel({ demo, onClose, onSetup }: { demo: DemoConnector; onClose: () => void; onSetup: () => void }) {
   const { t, toast } = useApp();
   const [unreachable, setUnreachable] = useState(demo.unreachable);
   const armed = (action: () => void) => () => {
@@ -250,7 +278,7 @@ function DemoPanel({ demo, onClose }: { demo: DemoConnector; onClose: () => void
       <div className="hint" style={{ padding: '0 4px 8px', marginTop: 0 }}>
         {t.demo.body}
       </div>
-      <button className="item" onClick={armed(() => demo.dropLink())}>
+      <button className="item" onClick={armed(() => demo.routerOutage())}>
         {t.demo.dropLink}
       </button>
       <button
@@ -282,6 +310,12 @@ function DemoPanel({ demo, onClose }: { demo: DemoConnector; onClose: () => void
       </button>
       <button className="item" onClick={armed(() => demo.sim.pressPairButton())}>
         {t.demo.pairButton}
+      </button>
+      <button className="item" onClick={armed(() => demo.sim.expireSessions())}>
+        {t.demo.sessionExpire}
+      </button>
+      <button className="item" onClick={onSetup}>
+        {t.demo.setupDemo}
       </button>
       <button className="btn plain mt-s" onClick={onClose}>
         {t.common.close}

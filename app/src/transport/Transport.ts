@@ -1,37 +1,33 @@
-// The UI and device logic only know these interfaces. Web Bluetooth and the
-// demo controller implement them today; a native BLE adapter can be added
-// later by implementing the same two interfaces.
+// The UI and device logic only know these interfaces. HTTPS on the local
+// network and the demo controller implement them.
 
-export interface Transport {
-  /** Writes one frame and resolves once the peer has accepted it. */
-  write(frame: Uint8Array): Promise<void>;
-  onFrame: ((frame: Uint8Array) => void) | null;
-  /** Fires once when the link drops, whether requested or not. */
-  onDisconnect: (() => void) | null;
-  isConnected(): boolean;
-  disconnect(): void;
+/** Why a request got no answer. */
+export type TransportFailure = 'timeout' | 'network';
+
+export class TransportError extends Error {
+  constructor(
+    readonly kind: TransportFailure,
+    detail?: string,
+  ) {
+    super(detail ? `${kind}: ${detail}` : kind);
+    this.name = 'TransportError';
+  }
 }
 
-/** A controller the user picked; kept in memory so it can be reconnected. */
-export interface PickedDevice {
-  /** Advertised Bluetooth name. */
-  readonly bleName: string;
-  connect(): Promise<Transport>;
+/** Carries one JSON request to the controller and returns its JSON answer. */
+export interface RpcTransport {
+  /**
+   * Rejects with TransportError when no answer arrived (the request may or may
+   * not have been executed). Any answer from the controller resolves.
+   */
+  send(body: string, token: string | null, timeoutMs: number): Promise<string>;
 }
 
 export interface DeviceConnector {
-  readonly kind: 'ble' | 'demo';
+  readonly kind: 'wifi' | 'demo';
+  /** False when this page cannot reach a controller at all (see `unsupportedReason`). */
   isSupported(): boolean;
-  /**
-   * Opens the device chooser. Must be called from a user gesture.
-   * Rejects with ChooserCancelledError when the user closes the chooser.
-   */
-  pick(preferredName?: string): Promise<PickedDevice>;
-}
-
-export class ChooserCancelledError extends Error {
-  constructor() {
-    super('device chooser cancelled');
-    this.name = 'ChooserCancelledError';
-  }
+  /** Address shown to the user, e.g. "irrig-a1b2c3.local" or "192.168.1.57". */
+  address(): string;
+  transport(): RpcTransport;
 }

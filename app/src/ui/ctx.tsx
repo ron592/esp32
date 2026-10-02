@@ -11,6 +11,7 @@ export type Route =
   | { name: 'schedules' }
   | { name: 'settings' }
   | { name: 'pair'; demo?: boolean }
+  | { name: 'setup'; demo?: boolean }
   | { name: 'system'; id: string }
   | { name: 'sysedit'; id: string }
   | { name: 'schedule'; scheduleId?: number; zone?: number; copyOf?: number }
@@ -96,14 +97,18 @@ export function zoneName(data: DeviceData | null, zone: number, t: Strings): str
 }
 
 export function systemName(saved: SavedDevice | undefined, t: Strings): string {
-  return saved?.name.trim() || saved?.bleName || t.systemDefault;
+  return saved?.name.trim() || saved?.address || t.systemDefault;
 }
 
 export function codeText(code: ErrorCode, t: Strings, maxConcurrent = 1): string {
   switch (code) {
     case 'NOT_CONNECTED':
     case 'TIMEOUT':
+    case 'UNREACHABLE':
     case 'DISCONNECTED':
+    case 'SESSION_EXPIRED':
+    case 'AUTH_FAILED':
+    case 'LOCKED_OUT':
     case 'ALREADY_ON':
     case 'INVALID_ARG':
     case 'CONFLICT':

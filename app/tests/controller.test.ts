@@ -1,14 +1,14 @@
-// SIMULATED verification of the controller contract (protocol v1) against the
-// virtual controller. The firmware implements the same rules, but nothing in
-// this file exercises a physical ESP32.
+// SIMULATED verification of the controller contract (local network API v2)
+// against the virtual controller. The firmware implements the same rules, but
+// nothing in this file exercises a physical ESP32.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ControllerApi } from '../src/device/ControllerApi';
-import { ControllerClient } from '../src/device/ControllerClient';
+import type { ControllerApi } from '../src/device/ControllerApi';
 import type { AutoRule, Schedule } from '../src/domain/types';
 import { AutoStatus, SensorStatus, StopReason, ZoneSource } from '../src/protocol/constants';
 import { authMac, randomBytes, toHex } from '../src/protocol/crypto';
-import { advance, makeApi, T0 } from './rig';
+import { SESSION_IDLE_MS } from '../src/sim/SimController';
+import { advance, advancePolling, makeApi, SETUP_CODE, T0 } from './rig';
 
 afterEach(() => vi.useRealTimers());
 
@@ -39,13 +39,36 @@ const rule = (patch: Partial<AutoRule> = {}): AutoRule => ({
 const syncTime = (api: ControllerApi, off = 0, tr: [number, number][] = []) =>
   api.setTime({ epochS: Math.floor(Date.now() / 1000), utcOffsetMin: off, transitions: tr });
 
-describe('ownership and authorization', () => {
-  it('refuses commands before authentication', async () => {
+const newKey = () => toHex(randomBytes(32));
+
+describe('ownership, sessions and authorization', () => {
+  it('refuses commands without a session', async () => {
     const { link } = await makeApi();
     const { api } = await link();
     await expect(api.getState()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
-    await expect(api.startZone(0, 60)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(api.startZone(0, 60)).rejects.toMatchObject({ code: 'UNAUTHORIZED', outcomeUnknown: false });
     await expect(api.stopAll()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  it('refuses a forged or stale session token', async () => {
+    const { sim, link, client, api } = await makeApi();
+    const other = await link();
+    other.client.token = 'ab'.repeat(16);
+    await expect(other.api.startZone(0, 60)).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
+    sim.powerCycle(); // sessions live in RAM only
+    expect(client.token).not.toBeNull();
+    await expect(api.getState()).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
+    expect(sim.valves).toEqual([false, false, false]);
+  });
+
+  it('expires idle sessions', async () => {
+    const { api } = await makeApi();
+    await advance(SESSION_IDLE_MS - 60000);
+    await expect(api.getState()).resolves.toBeTruthy(); // use extends the session
+    await advance(SESSION_IDLE_MS - 60000);
+    await expect(api.getState()).resolves.toBeTruthy();
+    await advance(SESSION_IDLE_MS + 1000);
+    await expect(api.getState()).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
   });
 
   it('only accepts a new owner while the pairing window is open', async () => {
@@ -54,19 +77,41 @@ describe('ownership and authorization', () => {
     const second = await link();
     expect(second.hello.claimed).toBe(true);
     expect(second.hello.pairing).toBe(false);
-    await expect(second.api.claim(toHex(randomBytes(32)), 'x')).rejects.toMatchObject({ code: 'PAIRING_CLOSED' });
+    await expect(second.api.claim(newKey(), 'x', SETUP_CODE)).rejects.toMatchObject({ code: 'PAIRING_CLOSED' });
     sim.pressPairButton();
-    await second.api.claim(toHex(randomBytes(32)), 'x');
+    await second.api.claim(newKey(), 'x', SETUP_CODE);
     expect(sim.owners).toBe(2);
     await expect(second.api.getState()).resolves.toBeTruthy();
+  });
+
+  it('needs the setup code (or the setup token) as proof of physical access', async () => {
+    const { sim, link } = await makeApi();
+    sim.pressPairButton();
+    const { api } = await link();
+    await expect(api.claim(newKey(), 'x', 'wrongcode123')).rejects.toMatchObject({ code: 'AUTH_FAILED' });
+    expect(sim.owners).toBe(1);
+    // Spaces and dashes as printed on the label are accepted.
+    await api.claim(newKey(), 'x', 'K7QM-4RTX 2PAB');
+    expect(sim.owners).toBe(2);
+  });
+
+  it('accepts the one-time token from Wi-Fi setup exactly once', async () => {
+    const { sim, link } = await makeApi();
+    const token = sim.finishSetup();
+    const a = await link();
+    await a.api.claim(newKey(), 'a', token);
+    sim.pressPairButton();
+    const b = await link();
+    await expect(b.api.claim(newKey(), 'b', token)).rejects.toMatchObject({ code: 'AUTH_FAILED' });
+    expect(sim.owners).toBe(2);
   });
 
   it('closes the pairing window by itself', async () => {
     const { sim, link } = await makeApi();
     sim.pressPairButton();
-    await advance(121000);
+    await advance(601000);
     const { api } = await link();
-    await expect(api.claim(toHex(randomBytes(32)), 'x')).rejects.toMatchObject({ code: 'PAIRING_CLOSED' });
+    await expect(api.claim(newKey(), 'x', SETUP_CODE)).rejects.toMatchObject({ code: 'PAIRING_CLOSED' });
   });
 
   it('authenticates with the owner key and rejects a wrong key', async () => {
@@ -75,31 +120,70 @@ describe('ownership and authorization', () => {
     await expect(ok.api.getState()).resolves.toBeTruthy();
     const bad = await link();
     const cn = toHex(randomBytes(16));
-    await expect(bad.api.auth(cn, authMac('00'.repeat(32), bad.hello.nonce, cn))).rejects.toMatchObject({ code: 'AUTH_FAILED' });
+    await expect(bad.api.auth(bad.hello.nonce, cn, authMac('00'.repeat(32), bad.hello.nonce, cn))).rejects.toMatchObject({ code: 'AUTH_FAILED' });
     await expect(bad.api.getState()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   });
 
-  it('a recorded proof cannot be replayed on a later connection', async () => {
+  it('a recorded proof cannot be replayed: every challenge works once', async () => {
     const { keyHex, link } = await makeApi();
     const a = await link();
     const cn = toHex(randomBytes(16));
     const mac = authMac(keyHex, a.hello.nonce, cn);
-    await a.api.auth(cn, mac);
+    await a.api.auth(a.hello.nonce, cn, mac);
     const b = await link();
     expect(b.hello.nonce).not.toBe(a.hello.nonce);
-    await expect(b.api.auth(cn, mac)).rejects.toMatchObject({ code: 'AUTH_FAILED' });
+    await expect(b.api.auth(a.hello.nonce, cn, mac)).rejects.toMatchObject({ code: 'BAD_CHALLENGE' });
   });
 
-  it('locks out after repeated failures', async () => {
-    const { link, relink } = await makeApi();
-    const { api, hello } = await link();
-    for (let i = 0; i < 5; i++) {
+  it('a challenge expires after a short time', async () => {
+    const { keyHex, link } = await makeApi();
+    const a = await link();
+    await advance(31000);
+    const cn = toHex(randomBytes(16));
+    await expect(a.api.auth(a.hello.nonce, cn, authMac(keyHex, a.hello.nonce, cn))).rejects.toMatchObject({ code: 'BAD_CHALLENGE' });
+  });
+
+  it('flooding hello cannot lock an owner out', async () => {
+    const { keyHex, link, relink } = await makeApi();
+    for (let round = 0; round < 10; round++) {
+      const victim = await link();
+      for (let i = 0; i < 9; i++) await link(); // someone else's hellos push the challenge out
       const cn = toHex(randomBytes(16));
-      await expect(api.auth(cn, authMac('11'.repeat(32), hello.nonce, cn))).rejects.toMatchObject({ code: 'AUTH_FAILED' });
+      await expect(victim.api.auth(victim.hello.nonce, cn, authMac(keyHex, victim.hello.nonce, cn))).rejects.toMatchObject({
+        code: 'BAD_CHALLENGE',
+      });
     }
+    await expect(relink()).resolves.toBeTruthy(); // not locked out
+  });
+
+  it('locks out a client after repeated failures, longer each time', async () => {
+    const { link, relink } = await makeApi();
+    const fail = async () => {
+      for (let i = 0; i < 5; i++) {
+        const { api, hello } = await link();
+        const cn = toHex(randomBytes(16));
+        await expect(api.auth(hello.nonce, cn, authMac('11'.repeat(32), hello.nonce, cn))).rejects.toMatchObject({ code: 'AUTH_FAILED' });
+      }
+    };
+    await fail();
     await expect(relink()).rejects.toMatchObject({ code: 'LOCKED_OUT' });
     await advance(61000);
+    await fail();
+    await advance(61000);
+    await expect(relink()).rejects.toMatchObject({ code: 'LOCKED_OUT' }); // second lockout: 2 minutes
+    await advance(60000);
     await expect(relink()).resolves.toBeTruthy();
+  });
+
+  it('wrong setup codes count towards the lockout too', async () => {
+    const { sim, link } = await makeApi();
+    sim.pressPairButton();
+    for (let i = 0; i < 5; i++) {
+      const { api } = await link();
+      await expect(api.claim(newKey(), 'x', `guess${i}aaaaaaa`)).rejects.toMatchObject({ code: 'AUTH_FAILED' });
+    }
+    const { api } = await link();
+    await expect(api.claim(newKey(), 'x', SETUP_CODE)).rejects.toMatchObject({ code: 'LOCKED_OUT' });
   });
 
   it('rejects an unsupported protocol version', async () => {
@@ -112,6 +196,14 @@ describe('ownership and authorization', () => {
     await expect(client.request('nope')).rejects.toMatchObject({ code: 'UNKNOWN_OP' });
     await expect(client.request('zone.start', { z: 'a', dur: 60 })).rejects.toMatchObject({ code: 'INVALID_ARG' });
     await expect(client.request('zone.start', { z: 9, dur: 60 })).rejects.toMatchObject({ code: 'INVALID_ARG' });
+  });
+
+  it('ends a session on request', async () => {
+    const { api, client } = await makeApi();
+    const token = client.token;
+    await api.endSession();
+    client.token = token;
+    await expect(api.getState()).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
   });
 });
 
@@ -135,10 +227,11 @@ describe('manual watering', () => {
     expect((await api.getState()).zones[1]).toMatchObject({ on: false, lastStop: StopReason.TimerDone });
   });
 
-  it('finishes a timed run even when the phone disconnects', async () => {
-    const { sim, api, client } = await makeApi();
+  it('finishes a timed run even when the phone is gone and the router is down', async () => {
+    const { sim, api, client, connector } = await makeApi();
     await api.startZone(0, 300);
-    client.close();
+    client.close(); // browser closed
+    connector.unreachable = true; // router restart / Wi-Fi lost
     await advance(299000);
     expect(sim.valves[0]).toBe(true);
     await advance(2000);
@@ -173,14 +266,6 @@ describe('manual watering', () => {
     await expect(api.stopAll()).resolves.toBeTruthy();
   });
 
-  it('pushes state changes to the phone', async () => {
-    const { api, client } = await makeApi();
-    const events: string[] = [];
-    client.onEvent = (e) => events.push(e.ev);
-    await api.startZone(0, 60);
-    await advance(61000);
-    expect(events).toContain('state');
-  });
 });
 
 describe('duplicate commands, timeouts and lost answers', () => {
@@ -188,13 +273,23 @@ describe('duplicate commands, timeouts and lost answers', () => {
     const { sim, client } = await makeApi();
     sim.dropResponses = 1; // the first answer is lost → the client retries with the same id
     const pending = client.request<{ z: number[][] }>('zone.start', { z: 0, dur: 100 }, { retries: 1, timeoutMs: 5000 });
-    await advance(5000);
+    await advance(5400);
     const reply = await pending;
     // The retry was answered from the duplicate cache: still the original
     // answer (100 s remaining), not a second start.
     expect(reply.z[0][1]).toBe(100);
+    expect(sim.executed.filter((op) => op === 'zone.start')).toHaveLength(1);
     await advance(96000);
     expect(sim.valves[0]).toBe(false);
+  });
+
+  it('the same id from another session is a different command', async () => {
+    const { sim, relink, client } = await makeApi();
+    const other = await relink();
+    const body = (z: number) => JSON.stringify({ id: 42, op: 'zone.stop', a: { z } });
+    sim.handleRpc(body(0), client.token);
+    sim.handleRpc(body(1), other.client.token);
+    expect(sim.executed.filter((op) => op === 'zone.stop')).toHaveLength(2);
   });
 
   it('reports a timeout as "outcome unknown" when no answer arrives', async () => {
@@ -212,35 +307,34 @@ describe('duplicate commands, timeouts and lost answers', () => {
     await api.startZone(0, 600);
     sim.ignoreRequests = 2;
     const pending = api.stopZone(0);
-    await advance(8000);
+    await advance(13000);
     expect((await pending).zones[0].on).toBe(false);
     expect(sim.valves[0]).toBe(false);
   });
 
-  it('rejects in-flight commands when the link drops', async () => {
+  it('an unreachable controller is "outcome unknown", never "stopped"', async () => {
     const { sim, api, connector } = await makeApi();
-    sim.ignoreRequests = 1;
-    const pending = expect(api.startZone(0, 60)).rejects.toMatchObject({ code: 'DISCONNECTED', outcomeUnknown: true });
-    connector.dropLink();
+    await api.startZone(0, 600);
+    connector.unreachable = true;
+    const pending = expect(api.stopAll()).rejects.toMatchObject({ code: 'TIMEOUT', outcomeUnknown: true });
+    await advance(15000);
     await pending;
-    await expect(api.getState()).rejects.toMatchObject({ code: 'NOT_CONNECTED', outcomeUnknown: false });
+    expect(sim.valves[0]).toBe(true);
   });
 
-  it('survives garbage frames', async () => {
-    const { connector, api } = await makeApi();
-    const picked = await connector.pick();
-    const transport = await picked.connect();
-    await transport.write(new Uint8Array([1]));
-    await transport.write(new Uint8Array([9, 3, 0, 1, 2]));
-    const frames: Uint8Array[] = [];
-    transport.onFrame = (f) => frames.push(f);
-    await transport.write(new Uint8Array([0, 0, 1, 0x7b, 0x7b])); // complete message, invalid JSON
-    await advance(0);
-    expect(new TextDecoder().decode(frames[0].subarray(3))).toContain('BAD_REQUEST');
-    // (the earlier api belongs to a replaced link)
-    await expect(api.getState()).rejects.toBeTruthy();
-    const client = new ControllerClient(transport);
-    await expect(new ControllerApi(client).hello()).resolves.toMatchObject({ proto: 1 });
+  it('rejects requests on a closed client without sending them', async () => {
+    const { sim, api, client } = await makeApi();
+    client.close();
+    await expect(api.startZone(0, 60)).rejects.toMatchObject({ code: 'NOT_CONNECTED', outcomeUnknown: false });
+    expect(sim.valves[0]).toBe(false);
+  });
+
+  it('answers malformed requests with BAD_REQUEST and keeps working', async () => {
+    const { sim, api, client } = await makeApi();
+    expect(sim.handleRpc('{{', client.token)).toContain('BAD_REQUEST');
+    expect(sim.handleRpc('{"id":"x","op":"state.get"}', client.token)).toContain('BAD_REQUEST');
+    expect(sim.handleRpc(JSON.stringify({ id: 1, op: 'zone.name', a: { z: 0, n: 'x'.repeat(5000) } }), client.token)).toContain('BAD_REQUEST');
+    await expect(api.getState()).resolves.toBeTruthy();
   });
 });
 
@@ -384,17 +478,17 @@ describe('sensor automation', () => {
     const { sim, api } = await makeApi();
     sim.setSensor(0, 40);
     await api.putAuto(rule());
-    await advance(31 * 60000); // past the post-restart interval
+    await advancePolling(api, 31 * 60000); // past the post-restart interval
     expect(sim.valves[0]).toBe(false); // 40% is above the start threshold
     sim.setSensor(0, 29);
-    await advance(2000);
+    await advancePolling(api, 2000);
     expect(sim.valves[0]).toBe(true);
     expect((await api.getState()).zones[0].source).toBe(ZoneSource.Auto);
     sim.setSensor(0, 40); // between thresholds: keep watering
-    await advance(5000);
+    await advancePolling(api, 5000);
     expect(sim.valves[0]).toBe(true);
     sim.setSensor(0, 46);
-    await advance(2000);
+    await advancePolling(api, 2000);
     expect(sim.valves[0]).toBe(false);
     const state = await api.getState();
     expect(state.zones[0].lastStop).toBe(StopReason.AutoThreshold);
@@ -405,16 +499,16 @@ describe('sensor automation', () => {
     const { sim, api } = await makeApi();
     sim.setSensor(0, 20);
     await api.putAuto(rule({ maxRunS: 300, minIntervalS: 1800 }));
-    await advance(29 * 60000);
+    await advancePolling(api, 29 * 60000);
     expect(sim.valves[0]).toBe(false); // interval after restart not over yet
-    await advance(62000);
+    await advancePolling(api, 62000);
     expect(sim.valves[0]).toBe(true);
-    await advance(301000);
+    await advancePolling(api, 301000);
     expect(sim.valves[0]).toBe(false); // still dry, but the cycle limit was reached
     expect((await api.getState()).zones[0].lastStop).toBe(StopReason.AutoMaxDuration);
-    await advance(25 * 60000);
+    await advancePolling(api, 25 * 60000);
     expect(sim.valves[0]).toBe(false);
-    await advance(6 * 60000);
+    await advancePolling(api, 6 * 60000);
     expect(sim.valves[0]).toBe(true);
   });
 
@@ -422,16 +516,16 @@ describe('sensor automation', () => {
     const { sim, api } = await makeApi();
     sim.setSensor(0, 20);
     await api.putAuto(rule());
-    await advance(31 * 60000);
+    await advancePolling(api, 31 * 60000);
     expect(sim.valves[0]).toBe(true);
     sim.setSensor(0, null);
-    await advance(1000);
+    await advancePolling(api, 1000);
     expect(sim.valves[0]).toBe(false);
     const state = await api.getState();
     expect(state.zones[0].lastStop).toBe(StopReason.SensorFault);
     expect(state.auto[0]).toBe(AutoStatus.SensorFault);
     expect(state.sensors[0].status).toBe(SensorStatus.Invalid);
-    await advance(60 * 60000);
+    await advancePolling(api, 60 * 60000);
     expect(sim.valves[0]).toBe(false);
   });
 
@@ -439,10 +533,10 @@ describe('sensor automation', () => {
     const { sim, api } = await makeApi();
     sim.setSensor(0, 20);
     await api.putAuto(rule());
-    await advance(31 * 60000);
+    await advancePolling(api, 31 * 60000);
     expect(sim.valves[0]).toBe(true);
     sim.freezeSensor(0, true);
-    await advance(62000);
+    await advancePolling(api, 62000);
     expect(sim.valves[0]).toBe(false);
     const state = await api.getState();
     expect(state.sensors[0].status).toBe(SensorStatus.Stale);
@@ -453,10 +547,10 @@ describe('sensor automation', () => {
     const { sim, api } = await makeApi();
     sim.setSensor(0, 20);
     await api.putAuto(rule());
-    await advance(31 * 60000);
+    await advancePolling(api, 31 * 60000);
     expect(sim.valves[0]).toBe(true);
     await api.stopAll();
-    await advance(10 * 60000);
+    await advancePolling(api, 10 * 60000);
     expect(sim.valves[0]).toBe(false);
   });
 

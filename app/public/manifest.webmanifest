@@ -1,7 +1,7 @@
 {
   "name": "בקרת השקיה",
   "short_name": "השקיה",
-  "description": "Local Bluetooth control for an ESP32 irrigation controller",
+  "description": "Home-network control for an ESP32 irrigation controller",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./",

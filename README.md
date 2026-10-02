@@ -1,15 +1,21 @@
-# Smart irrigation — phone ↔ Bluetooth LE ↔ ESP32
+# Smart irrigation — phone ↔ home Wi-Fi ↔ ESP32
 
-A mobile-first web app (React + TypeScript, PWA-ready) that controls an ESP32
-irrigation controller directly over Bluetooth Low Energy: manual watering,
-schedules stored and executed on the controller, sensor readings and
-sensor-based automation. Everything is local; there is no server and no
-internet dependency.
+A mobile-first web app (React + TypeScript, PWA-ready, Hebrew RTL and English)
+that controls an ESP32 irrigation controller over the **home Wi-Fi network**:
+manual watering, schedules stored and executed on the controller, sensor
+readings and sensor-based automation.
+
+The ESP32 joins the home router as a Wi-Fi client and serves the app itself
+over HTTPS. A phone on the **same home network** opens the controller's
+address and controls it through the router. Normal operation needs no internet
+connection and no cloud service. Control over mobile data or from outside the
+home is **not** part of this version.
 
 ```
-app/        React + TypeScript app (Vite), tests, demo controller
-firmware/   ESP32 firmware (PlatformIO, Arduino framework, NimBLE)
-docs/       PROTOCOL.md (BLE contract v1), HARDWARE.md (wiring, drivers, power)
+app/        React + TypeScript app (Vite), tests, simulated controller
+firmware/   ESP32 firmware (PlatformIO, Arduino framework / ESP-IDF 4.4), tools/
+docs/       PROTOCOL.md (local API v2), SETUP.md (setup, recovery, checklist),
+            SECURITY.md (security model), HARDWARE.md (wiring, drivers, power)
 *.dc.html   The original design reference (untouched)
 ```
 
@@ -17,185 +23,199 @@ docs/       PROTOCOL.md (BLE contract v1), HARDWARE.md (wiring, drivers, power)
 
 | What | How it was verified |
 | --- | --- |
-| Protocol framing, crypto, schedule conflicts, time-zone handling | **Simulated**: unit tests (`npm test`) |
-| Controller rules (run limits, OFF at start-up, schedules, clock loss, automation, duplicates, authorization) | **Simulated**: tests against the virtual controller in `app/src/sim/` |
-| App behaviour (pairing, pending commands, timeouts, lost answers, disconnect / reconnect, no replay) | **Simulated**: tests of the real app stack on the virtual controller |
-| UI | **Simulated**: the built app was driven through demo mode in headless Chrome (pairing, watering, conflict, link loss, lost confirmation, power cut, Hebrew and English) |
-| Firmware | **Compiled only**: builds for ESP32-C3, ESP32 and ESP32-S3, and with every optional feature enabled |
-| Anything on a physical ESP32 | **Not done.** No board was available. |
+| App logic: registration, sessions, pending commands, timeouts, lost answers, unreachable controller, router outage, controller restart, session expiry, no replay | **Simulated**: unit tests (`npm test`, 108 tests) of the real app stack against the virtual controller in `app/src/sim/` |
+| Controller rules: run limits, OFF at start-up, schedules, clock loss, automation, duplicates, authorization, challenges, lockouts, claim codes | **Simulated**: tests against the virtual controller, which mirrors the firmware |
+| Wi-Fi setup client (Security 1, scan, credentials, status, custom step) | **Simulated**: tests against `SimProvisioner`, written from the ESP-IDF sources; protobuf field numbers checked against the descriptors compiled into the ESP32 SDK libraries; crypto against RFC 7748 / NIST vectors |
+| Browser transport (fetch, bearer token, polling, re-authentication) | **Simulated**: headless desktop Chrome against a local HTTP server wrapping the virtual controller (`npm run e2e:wifi`) |
+| UI | **Simulated**: demo-mode walkthrough in headless desktop Chrome, 31 screens, Hebrew and English (`npm run e2e`) |
+| Certificate profile (CA name constraints, SANs, EKU, validity) | **Off-device**: `firmware/tools/check_cert_profile.py` — RFC 5280 path validation in Python `cryptography`, including refusal of a certificate the CA signs for another name |
+| Firmware | **Compiled only**: builds for ESP32-C3, ESP32 and ESP32-S3; the LittleFS image with the web app builds |
+| Anything on a physical ESP32, a real router, Android Chrome or iPhone Safari | **Not done.** No hardware was available. |
 
-Specifically **not** verified on hardware: the Web Bluetooth transport against a
-real radio, firmware behaviour at run time, valve outputs, storage across power
-cycles, sensors, the DS3231 clock option and the BLE encryption option. The
-virtual controller and the firmware are two implementations of the same written
-contract (`docs/PROTOCOL.md`); the tests prove the app and the contract, not
-the C++ code. Use the checklist at the end of `docs/HARDWARE.md` for the first
-run on a real board.
+Specifically **not** verified: the firmware at run time (Wi-Fi, provisioning,
+HTTPS, certificate issuance, mDNS, SNTP), the provisioning client against the
+real ESP-IDF provisioning manager, certificate installation and trust on
+Android and iOS, `.local` resolution on Android, name-constraint enforcement on
+phones, valve outputs and storage across power cycles. The first milestone on
+real hardware — one authenticated status request and one watering command from
+a real phone — is the first item of the checklist in
+[`docs/SETUP.md` §8](docs/SETUP.md#8-first-run-checklist-real-hardware), with
+`firmware/tools/api_smoke.py` for the same check from a computer.
 
 ## Running the app
 
 ```
 cd app
 npm install
-npm run dev          # http://localhost:5173
-npm test             # simulated verification
-npm run build        # production build in app/dist
+npm test               # simulated verification
+npm run build          # production build in app/dist
+npm run e2e            # demo-mode UI walkthrough (needs Google Chrome)
+npm run e2e:wifi       # real browser transport against the simulated controller
+npm run build:device   # build + gzip into firmware/data/www for the controller
+npm run dev            # http://localhost:5173 (demo mode)
+```
+
+Against a real controller during development, Vite can proxy the API (the
+proxy verifies the controller's certificate against its CA):
+
+```
+NODE_EXTRA_CA_CERTS=irrig-a1b2c3-ca.crt DEVICE=https://irrig-a1b2c3.local npm run dev
 ```
 
 ### Demo mode (no hardware)
 
-On the first screen choose **כניסה למצב הדגמה** (Enter demo mode), or later
-Settings → Demo mode. A dark bar at the top marks demo mode at all times. The
-demo controller is a simulated device that speaks the real protocol, frame by
-frame, inside the browser; only the transport is replaced. The **תרחישים**
-(Scenarios) button injects faults: link loss, controller out of range, a lost
-confirmation, a command that never arrives, an unplugged or dry sensor, a
-controller power cut, and a pairing-button press.
+On the first screen choose **כניסה למצב הדגמה** (Enter demo mode). A dark bar
+marks demo mode at all times. The demo controller speaks the same API
+request by request, inside the browser; its setup code is shown on screen. The
+**תרחישים** (Scenarios) panel injects faults — router restart, controller not
+on the network, lost confirmation, lost command, sensor unplugged or dry,
+controller power cut, button press, session expiry — and walks through the
+Wi-Fi setup wizard against the simulated provisioning manager.
 
 ### With a real controller
 
-Web Bluetooth needs a **secure context** and a **user gesture**:
+See [`docs/SETUP.md`](docs/SETUP.md). In short:
 
-- Supported: **Chrome on Android** (the target), and Chromium browsers on
-  desktop for development.
-- Not supported: iOS/iPadOS browsers, Firefox, Safari. Installing the app to
-  the home screen does not change that. The app detects this and says so; demo
-  mode still works.
-
-Ways to open the app on a phone over HTTPS:
-
-1. **Deploy `app/dist/`** to any static HTTPS host. The build uses relative
-   paths, so a sub-folder is fine.
-2. **USB port forwarding** during development: run `npm run dev`, connect the
-   phone by USB, and in desktop Chrome open `chrome://inspect` → Port
-   forwarding → `5173 → localhost:5173`. `http://localhost:5173` on the phone
-   counts as secure.
-3. **Self-signed HTTPS on the LAN**: `npm run dev:https`, then open
-   `https://<computer-ip>:5173` on the phone and accept the certificate warning.
-
-Then: Systems → Add → **חיפוש בקרים** opens the browser's device chooser (only
-controllers advertising the irrigation service are listed) → confirm ownership
-by pressing the pairing button on the controller → name the system.
-
-Reconnecting: while the page stays open, the app reconnects by itself after a
-drop and "Connect" works without the chooser. After the page was reloaded,
-Chrome requires picking the controller in the chooser again (the app pre-filters
-by the saved Bluetooth name and checks that the controller id matches).
+1. Flash firmware + web app; note the setup code from the serial console.
+2. Join the controller's setup network **Irrig-Setup-XXXXXX** (password = setup
+   code), open http://192.168.4.1, pick the home network, enter its password.
+3. Install the controller's certificate on the phone (once per phone).
+4. Rejoin the home Wi-Fi, open `https://irrig-xxxxxx.local/` (or the IP shown)
+   — the phone is registered automatically by the setup link.
 
 ## Firmware
 
 See [`docs/HARDWARE.md`](docs/HARDWARE.md) for boards, valve drivers, power,
-sensors, the pairing button and flashing. In short:
-
-```
-cd firmware
-pio run -e esp32c3 -t upload     # or esp32dev / esp32s3
-```
-
-Board pins, zone count, valve polarity, driver type, concurrency, run limit,
-sensors, RTC and encryption are all in `firmware/include/config.h`.
+sensors and the button. Board pins, zone count, valve polarity, driver type,
+concurrency, run limit, sensors, RTC, button timings and Wi-Fi back-off are in
+`firmware/include/config.h`.
 
 ## How it is put together
 
 ```
+Phone browser ── home Wi-Fi ── router ── Wi-Fi ── ESP32
+                                                   ├─ https:443  app (LittleFS) + POST /api/rpc
+                                                   ├─ http:80    redirect to HTTPS
+                                                   └─ mDNS       irrig-xxxxxx.local
+
 UI (React screens, app/src/ui)
    │  reads state, calls actions
-AppStore (app/src/store)          saved devices, connection lifecycle, pending commands
+AppStore (app/src/store)          saved devices, sessions, polling, reconnects, pending commands
    │
-ControllerApi / ControllerClient  typed commands, ids, acks, timeouts, retries, chunking
+ControllerApi / ControllerClient  typed commands, ids, acks, timeouts, same-id retries
    │
-Transport interface (app/src/transport/Transport.ts)
-   ├── WebBluetoothTransport      real BLE (GATT write + notify)
-   └── SimTransport → SimController (demo mode and tests)
+RpcTransport (app/src/transport/Transport.ts)
+   ├── HttpTransport              fetch → POST /api/rpc (same origin, bearer token)
+   └── DemoConnector → SimController (demo mode and tests)
+
+Wi-Fi setup (http://192.168.4.1 on the controller's own WPA2 access point):
+Setup screen → ProvClient (Security 1, protobuf) ⇄ ESP-IDF provisioning manager
+                                              └─ SimProvisioner (demo, tests)
+
+Firmware: controller.cpp (valves, clock, schedules, automation — no network code)
+          api.cpp (commands, sessions, rate limits) · web.cpp (HTTP/S servers)
+          net.cpp (Wi-Fi, setup mode, mDNS, SNTP) · certs.cpp (CA, server certificate)
 ```
 
-UI components never touch Bluetooth. A native BLE adapter (Capacitor, React
-Native…) only has to implement `DeviceConnector` / `Transport` and be passed to
-`AppStore` in `app/src/main.tsx`.
+UI components never touch the network. Watering logic never depends on it.
 
 Key behaviours (details in [`docs/PROTOCOL.md`](docs/PROTOCOL.md)):
 
 - **Success is shown only after the controller confirms.** A command is
   "pending" until its answer arrives. No answer → "unknown", and the app reads
   the controller's state instead of guessing.
-- **Disconnected means disconnected.** Commands are refused locally with an
-  explanation; the last received data is shown greyed with its timestamp and
-  never presented as current. A failed "stop all" says watering may still be
-  running.
-- **Nothing is replayed.** After a reconnect the app authenticates, syncs the
-  clock and reads the real state. Old commands are dropped.
+- **Unreachable is not "stopped".** Two missed status polls mark the controller
+  unreachable: the last data is shown greyed with its timestamp and never
+  presented as current; commands are refused locally. A failed "stop all"
+  says watering may still be running.
+- **Nothing is replayed.** After a reconnect, a controller restart or an
+  expired session the app authenticates, syncs the clock and reads the real
+  state. Old commands are dropped; a retry of a lost answer reuses the same
+  command id, which the controller answers from its duplicate cache.
 - **The controller is in charge of safety.** Run limits, OFF at start-up,
   concurrency, schedule conflicts and automation limits are enforced in the
-  firmware; the app's own checks only exist to explain problems earlier.
-- **Schedules live on the controller** and run with the browser closed. If the
-  controller loses its clock (restart without an RTC module), schedules are
-  suspended and the app shows it until the clock is synced.
-- **Ownership:** a phone becomes an owner only while the controller's pairing
-  window is open (button press, or first power-up). Later connections prove
-  possession of the owner key with an HMAC challenge–response.
+  firmware and keep working without phone, router or internet.
+- **Schedules live on the controller.** If it has no valid clock (restart
+  without RTC, no internet for network time, no phone yet), schedules are
+  suspended and the app shows it.
+- **Security** ([`docs/SECURITY.md`](docs/SECURITY.md)): physical action for
+  setup and registration, per-device setup code, ESP-IDF provisioning Security
+  1, per-device name-constrained CA for HTTPS, HMAC challenge–response owner
+  authentication, expiring sessions, rate limits, no port forwarding or UPnP.
+
+## What changed from the Bluetooth version
+
+| Before (BLE) | Now (Wi-Fi) |
+| --- | --- |
+| Web Bluetooth, Chrome on Android only | HTTPS from the controller; any browser that trusts the installed CA (Android Chrome and iPhone Safari targeted, not yet verified) |
+| GATT service, framing, MTU | `POST /api/rpc` JSON, one request per HTTP request |
+| Push notifications (`state` events) | Polling every 2 s while visible |
+| Per-connection authorization | Session tokens (30 min idle / 12 h), re-auth after restarts |
+| Pairing button = proof of ownership | Pairing window **and** setup code (or the setup token) |
+| Optional BLE link encryption | TLS always; Wi-Fi password protected by provisioning Security 1 |
+| Hold 10 s = factory reset | Short press = pairing, hold 5 s = Wi-Fi setup, hold 15 s = full reset |
+| Clock only from the phone (or RTC) | Phone, network time when available, or RTC |
+
+All Bluetooth code, dependencies (`NimBLE-Arduino`, `@types/web-bluetooth`),
+UI text and documentation were removed. Bluetooth is not used for setup or as
+a fallback.
 
 ## Design reference and deviations
 
 The supplied design (`Sprinkler App v2.dc.html`) was followed for layout,
 colours, typography (Assistant), cards, buttons, bottom navigation, toasts,
-sheets and dialogs, in Hebrew with right-to-left layout. It was drawn for a
-Wi-Fi controller with a password login, so some flows had to change to meet the
-Bluetooth brief:
+sheets and dialogs, in Hebrew with right-to-left layout.
 
 | Design | Implemented | Why |
 | --- | --- | --- |
-| Owner-password login screen | Welcome screen + ownership by pairing button | BLE ownership needs proof of physical access, not a shared password |
-| 7-step Wi-Fi setup wizard | 5-step Bluetooth pairing wizard | No Wi-Fi in scope |
-| Several systems connected at once | Several saved, one connected at a time | Brief: one active connection |
-| Open / Close buttons without a duration | "Water" (asks for a duration) / "Stop" | Brief: duration before start, limits enforced on the controller |
-| Schedule actions open / close / timed; monthly and custom recurrence; date range; several valves | One zone, weekdays, start time, duration | Brief's schedule model; an untimed "open" would defeat the run limit |
-| "Save anyway" on a schedule clash | Clash is blocked | Brief: prevent conflicts for the supported concurrency |
+| Owner-password login screen | Registration with button + setup code; then key-based sign-in | Proof of physical access; no shared password |
+| 7-step Wi-Fi setup wizard | 5-step setup wizard on the controller's setup network | Follows the provisioning manager; the browser cannot scan or switch Wi-Fi |
+| Several systems connected at once | One controller per address (it serves its own app) | The app comes from the controller; each address is its own origin |
+| Open / Close buttons without a duration | "Water" (asks for a duration) / "Stop" | Duration before start, limits enforced on the controller |
+| Schedule actions open / close / timed; monthly and custom recurrence; date range; several valves | One zone, weekdays, start time, duration | Schedule model of the brief; an untimed "open" would defeat the run limit |
+| "Save anyway" on a schedule clash | Clash is blocked | Prevent conflicts for the supported concurrency |
 | Offline schedule edits synced later | Editing requires a connection | Avoids showing schedules the controller does not have |
-| — | Sensors card, automation settings, "Stop all", demo bar | Required by the brief |
-| "Valves" | "Zones" (אזורים) | Brief's terminology |
-
-An English translation is included (Settings → Language) and flips the layout
-to left-to-right.
+| — | Sensors card, automation settings, "Stop all", network card, demo bar | Required by the brief |
+| "Valves" | "Zones" (אזורים) | Terminology of the brief |
 
 ## Assumptions
 
 - One valve output per zone; zone count 3 by default (as in the design).
-- Default hardware: ESP32-C3 dev kit, "held" normally-closed valves, one zone
-  at a time, 60-minute hard limit, 8 schedules, no sensors fitted.
-- The phone's clock and time zone are the reference for the controller.
-- Soil moisture is the only sensor type in this version; no flow meter, so no
-  water-consumption figures are shown.
-- Zone names and schedule names are stored on the controller (shared by all
-  owners); the system name and location are stored on the phone.
-- Removing a system from the phone does not remove the phone's key from the
-  controller; a factory reset does.
+- Default hardware: ESP32-C3 dev kit with 4 MB flash, "held" normally-closed
+  valves, one zone at a time, 60-minute hard limit, 8 schedules, no sensors.
+- The home router offers 2.4 GHz WPA2-Personal or WPA3-Personal.
+- The phone's clock and time zone are the reference for local schedule times.
+- Soil moisture is the only sensor type; no flow meter, so no consumption figures.
+- Zone and schedule names are stored on the controller; the system name and
+  location on the phone.
 
 ## Hardware information still needed
 
-To move from "compiles" to "runs in the garden", these are open:
-
-1. **Exact board** (module and dev kit) — to confirm pins, strapping behaviour
-   and the BOOT button.
-2. **Valve type and voltage** — 24 VAC, DC normally-closed, or latching; this
-   selects the driver and `VALVE_DRIVER_LATCHING`. The design's separate
-   open/close outputs hint at latching valves, which have a power-loss caveat
-   (see HARDWARE.md §2).
-3. **Driver board and polarity** (relay active-low? MOSFET?) → `VALVE_ACTIVE_LEVEL`.
-4. **Number of zones and how many may run together** (supply current, water
-   pressure) → `ZONE_PINS`, `MAX_CONCURRENT_ZONES`.
+1. **Exact board** (module and dev kit, flash size) — pins, strapping, button.
+2. **Valve type and voltage** → driver and `VALVE_DRIVER_LATCHING`.
+3. **Driver board and polarity** → `VALVE_ACTIVE_LEVEL`.
+4. **Number of zones and how many may run together** → `ZONE_PINS`, `MAX_CONCURRENT_ZONES`.
 5. **Power supply** for valves and controller.
-6. **Sensors**: model, how many, which zone each belongs to, calibration values.
-7. Whether schedules must survive power cuts without a phone → DS3231 module.
-8. Whether link encryption (`BLE_REQUIRE_ENCRYPTION`) is wanted.
+6. **Sensors**: model, count, zone mapping, calibration.
+7. Whether schedules must survive power cuts without internet or a phone → DS3231.
+8. **Router**: 2.4 GHz available? Can it reserve a DHCP address? Does it
+   register host names in DNS (which suffix)?
+9. **Target phones** (Android version/maker, iOS version) for the compatibility tests.
 
 ## Known limitations
 
-- Not tested on a physical ESP32 (see top).
-- Chrome asks for the device chooser again after a page reload.
-- One phone connected at a time; a second phone cannot connect meanwhile.
-- Without an RTC module, schedules pause after any controller restart until a
-  phone connects.
+- Not tested on a physical ESP32, router or phone (see top).
+- Each phone must install the controller's CA once; Android then shows
+  "network may be monitored". A full reset creates a new CA.
+- `.local` names may not resolve on Android; use the IP (ideally reserved in
+  the router). A different address is a different origin: the phone has to
+  register again there.
+- Every new TLS connection costs a full handshake on the ESP32 (session
+  tickets are not compiled into the Arduino-ESP32 2.0.x SDK); the first page
+  load is therefore slower than later polls on the open connection.
+- At most 3 simultaneous HTTPS connections (RAM); further browsers queue.
+- Owners cannot be revoked one by one; a factory reset removes all.
 - A scheduled run that cannot start (zone busy, concurrency reached, clock
-  invalid at that moment) is skipped, not queued, and there is no history log yet.
-- The owner key is stored in browser storage; clearing site data requires
-  pairing again.
+  invalid at that moment) is skipped, not queued; there is no history log.
+- No over-the-air firmware update; flash via USB.
+- Flash/NVS encryption is not enabled (see SECURITY.md §6).

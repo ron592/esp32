@@ -1,6 +1,6 @@
 // Irrigation control logic: valves, clock, sensors, schedules, automation and
-// their persistent storage. Independent of Bluetooth — everything here keeps
-// working with no phone connected.
+// their persistent storage. Independent of the network — everything here keeps
+// working with no phone, no router and no internet.
 #pragma once
 #include <Arduino.h>
 #include "config.h"
@@ -33,6 +33,9 @@ enum StopReason : uint8_t {
 };
 enum SensorStatus : uint8_t { SENSOR_OK = 0, SENSOR_INVALID = 1, SENSOR_STALE = 2 };
 enum AutoStatus : uint8_t { AUTO_OFF = 0, AUTO_MONITORING = 1, AUTO_WATERING = 2, AUTO_COOLDOWN = 3, AUTO_SENSOR_FAULT = 4 };
+
+/** Where the current time came from (reported to the app). */
+enum TimeSource : uint8_t { TIME_NONE = 0, TIME_PHONE = 1, TIME_NTP = 2, TIME_RTC = 3 };
 
 enum Result : uint8_t {
   RES_OK,
@@ -109,8 +112,12 @@ class Controller {
   uint8_t activeCount() const;
 
   // Clock
+  /** From the phone: UTC time plus the local offset and its upcoming changes. */
   Result setTime(uint32_t epoch, const TzInfo& tz);
+  /** From network time or the RTC: UTC only; the stored time-zone data is kept. */
+  void setEpoch(uint32_t epoch, TimeSource source);
   bool timeValid() const { return timeValid_; }
+  TimeSource timeSource() const { return timeSource_; }
   uint32_t epoch() const;
   int16_t utcOffsetMin() const { return tz_.offsetMin; }
   uint32_t uptimeS() const { return (uint32_t)(nowMs() / 1000); }
@@ -141,7 +148,10 @@ class Controller {
   bool hasOwner(const uint8_t* key) const;
   Result addOwner(const uint8_t* key);
 
-  /** Erases owners, schedules and settings. The caller restarts the chip. */
+  /**
+   * Erases owners, schedules and settings (not Wi-Fi, not the certificates,
+   * not the setup code). The caller restarts the chip.
+   */
   void factoryReset();
 
   uint16_t revSchedules() const { return revSchedules_; }
@@ -185,6 +195,7 @@ class Controller {
 
   TzInfo tz_ = {};
   bool timeValid_ = false;
+  TimeSource timeSource_ = TIME_NONE;
   uint32_t syncEpoch_ = 0;
   int64_t syncMs_ = 0;
   int64_t lastSecondMs_ = 0;

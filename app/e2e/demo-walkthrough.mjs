@@ -39,15 +39,19 @@ const navTab = (index) => page.locator('.nav button').nth(index).click();
 
 try {
   await page.goto('http://localhost:4183/');
-  await see('חיבור בקר ב־Bluetooth');
+  await see('רישום הטלפון בבקר הזה');
   await shot('welcome');
 
-  // Pairing: choose → connect → confirm ownership → name → done
+  // Registration: contact → confirm ownership (button window + setup code) → name → done
   await tap('כניסה למצב הדגמה');
   await shot('pair-intro');
   await tap('חיבור לבקר ההדגמה');
   await see('אישור בעלות על הבקר');
   await see('חלון הצימוד פתוח');
+  await page.locator('#setup-code').fill('wrongcode123');
+  await tap('אישור בעלות', { exact: true });
+  await see('הקוד אינו נכון');
+  await page.locator('#setup-code').fill('demo4demo4de');
   await shot('pair-claim');
   await tap('אישור בעלות', { exact: true });
   await see('פרטי מערכת ההשקיה');
@@ -105,34 +109,36 @@ try {
   await see('שעון הבקר');
   await shot('settings');
 
-  // Link loss: reconnect and read the real state (watering continued on the controller)
+  // Router restart: the controller is unreachable for a while, then its real state is read
+  // (watering continued on the controller)
   await navTab(0);
   await tap('תרחישים');
   await shot('demo-panel');
-  await tap('ניתוק החיבור (יציאה מהטווח)');
+  await tap(/אתחול הנתב/);
   await see(/מתחברת מחדש/);
+  await see(/הבקר לא עונה ברשת/);
   await shot('reconnecting');
   await wateringCard();
   await shot('reconnected');
 
-  // Controller out of range: gives up, shows stale data as not current, refuses commands
+  // Controller not on the network: "unreachable" is never shown as "watering stopped",
+  // the data is marked not current and commands are refused
   await tap('תרחישים');
-  await tap(/הבקר מחוץ לטווח/);
-  await tap('ניתוק החיבור (יציאה מהטווח)');
-  await see(/לא מחוברת/);
-  await see(/ייתכן שאינו מעודכן/);
-  await shot('offline-home');
+  await tap(/הבקר לא זמין ברשת/);
+  await tap('סגירה');
+  await see(/מתחברת מחדש/);
+  await see(/המידע שמוצג אינו עדכני/);
+  await shot('unreachable-home');
   await page.locator('.list-btn').first().click();
   await see('לא מקוון');
-  if (await page.locator('.zone-btn:not([disabled])').count()) throw new Error('zone buttons must be disabled while offline');
-  await shot('offline-system');
+  if (await page.locator('.zone-btn:not([disabled])').count()) throw new Error('zone buttons must be disabled while unreachable');
+  await shot('unreachable-system');
   await page.goBack();
 
-  // Back in range: connect, stop all (confirmed)
+  // Back on the network: reconnects by itself, stop all (confirmed)
   await tap('תרחישים');
-  await tap(/הבקר מחוץ לטווח/);
+  await tap(/הבקר לא זמין ברשת/);
   await tap('סגירה');
-  await tap('התחברות');
   await wateringCard();
   await tap('עצירת כל ההשקיה');
   await see('הבקר אישר: כל האזורים סגורים');
@@ -157,9 +163,10 @@ try {
   await see(/משקה · נותרו/);
   await tap('תרחישים');
   await tap('הפסקת חשמל בבקר (אתחול)');
-  await see(/מתחברת מחדש/);
+  // The restarted controller has no sessions: the app signs in again, syncs the
+  // clock and shows the real state — all valves closed.
+  await page.getByText(/משקה · נותרו/).first().waitFor({ state: 'detached', timeout: 30000 });
   await page.getByText('מחוברת', { exact: true }).first().waitFor({ timeout: 30000 });
-  if (await page.getByText(/משקה · נותרו/).count()) throw new Error('zones must be closed after a controller restart');
   await shot('after-power-cut');
 
   // Automation settings exist because the demo hardware reports soil sensors
@@ -169,7 +176,44 @@ try {
   await page.goBack();
   await page.goBack();
 
+  // An expired session is renewed in the background; the app stays connected
+  await tap('תרחישים');
+  await tap('תוקף ההתחברות פג');
+  await page.waitForTimeout(3000);
+  await page.getByText('מחוברת', { exact: true }).first().waitFor({ timeout: 30000 });
+
+  // Wi-Fi setup wizard against the simulated provisioning manager (Security 1)
+  await tap('תרחישים');
+  await tap('הדגמת הגדרת ה־Wi‑Fi');
+  await see('הגדרת ה־Wi‑Fi של הבקר');
+  await page.locator('#setup-pop').fill('wrongcode123');
+  await tap('התחברות מאובטחת לבקר');
+  await see('הקוד אינו תואם לבקר הזה');
+  await page.locator('#setup-pop').fill('demo4demo4de');
+  await shot('setup-intro');
+  await tap('התחברות מאובטחת לבקר');
+  await see('בחירת הרשת הביתית');
+  await see('HomeNet-5G');
+  await see('אבטחה לא נתמכת — נדרשת WPA2 או WPA3');
+  await shot('setup-networks');
+  await page.locator('.list-btn', { hasText: /^HomeNet/ }).first().click();
+  await page.locator('#setup-pass').fill('wrong password');
+  await tap('חיבור הבקר לרשת');
+  await see('הסיסמה שגויה');
+  await shot('setup-wrong-password');
+  await page.locator('#setup-pass').fill('correct horse');
+  await tap('חיבור הבקר לרשת');
+  await see('הבקר מחובר לרשת הביתית');
+  await see('התקנת תעודת האבטחה של הבקר');
+  await shot('setup-joined');
+  await tap(/פתיחת irrig-demo01\.local/);
+  // This phone already owns the demo controller, so it connects straight away.
+  await see('מערכת ההשקיה מחוברת ומוכנה');
+  await shot('setup-done');
+  await tap('כניסה לאפליקציה');
+
   // English / left-to-right
+  await page.locator('.nav button').nth(3).waitFor({ timeout: 30000 });
   await navTab(3);
   await tap('English');
   await navTab(0);
@@ -179,6 +223,9 @@ try {
 
   if (errors.length) throw new Error('page errors:\n' + errors.join('\n'));
   console.log(`\nDemo-mode walkthrough passed (${step} screens). Simulated controller only — not a hardware test.`);
+} catch (err) {
+  await page.screenshot({ path: join(shots, 'FAILED.png') }).catch(() => undefined);
+  throw err;
 } finally {
   await browser.close();
   await new Promise((resolve) => server.httpServer.close(resolve));

@@ -6,8 +6,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createDemoConnector } from './sim/demo';
 import { AppStore, type KeyValueStore } from './store/AppStore';
-import { WebBluetoothConnector } from './transport/WebBluetoothTransport';
+import { LocalHttpsConnector } from './transport/HttpTransport';
 import { App } from './ui/App';
+import { detectSetupNetwork } from './ui/screens/Setup';
 import './ui/styles.css';
 
 function browserStorage(): KeyValueStore | null {
@@ -19,18 +20,36 @@ function browserStorage(): KeyValueStore | null {
   }
 }
 
-// The only place where concrete transports are chosen. A native BLE adapter
-// would be plugged in here in place of WebBluetoothConnector.
+/**
+ * Wi-Fi setup hands the phone a one-time claim token in the address
+ * (#claim=…). It is read once and removed from the address bar and history.
+ */
+function takeClaimCode(): string | null {
+  const match = /(?:^#|&)claim=([0-9a-z]+)/i.exec(location.hash);
+  if (!match) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  return match[1];
+}
+
+// The only place where concrete transports are chosen.
 const demo = createDemoConnector();
-const store = new AppStore({ ble: new WebBluetoothConnector(), demo }, browserStorage());
+const store = new AppStore({ wifi: new LocalHttpsConnector(), demo }, browserStorage());
+store.setClaimCode(takeClaimCode());
+document.addEventListener('visibilitychange', () => store.setVisible(document.visibilityState === 'visible'));
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App store={store} demo={demo} />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById('root')!);
+// Served by a controller in setup mode (http://192.168.4.1)? Then only the
+// setup wizard runs; the regular app needs the controller's HTTPS address.
+void detectSetupNetwork().then((setup) => {
+  root.render(
+    <StrictMode>
+      <App store={store} demo={demo} setup={setup} />
+    </StrictMode>,
+  );
+  if (!setup) void store.autoConnect();
+});
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && window.isSecureContext) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => undefined);
   });

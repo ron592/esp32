@@ -201,6 +201,7 @@ void Controller::begin() {
     syncEpoch_ = rtcEpoch;
     syncMs_ = nowMs();
     timeValid_ = true;
+    timeSource_ = TIME_RTC;
   }
 #endif
   sampleSensors(true);
@@ -347,7 +348,7 @@ uint32_t Controller::remainingS(uint8_t zone) const {
 
 void Controller::tick() {
   const int64_t t = nowMs();
-  // Run limits are checked on every pass, independent of Bluetooth.
+  // Run limits are checked on every pass, independent of the network.
   for (uint8_t z = 0; z < ZONE_COUNT; z++) {
     const ZoneRun& r = runs_[z];
     if (r.on && t - r.startMs >= (int64_t)r.totalS * 1000) {
@@ -468,12 +469,24 @@ Result Controller::setTime(uint32_t epochS, const TzInfo& tz) {
   syncEpoch_ = epochS;
   syncMs_ = nowMs();
   timeValid_ = true;
+  timeSource_ = TIME_PHONE;
   tz_ = next;
   saveTz();
 #if RTC_DS3231
   rtcWrite(epochS);
 #endif
   return RES_OK;
+}
+
+void Controller::setEpoch(uint32_t epochS, TimeSource source) {
+  if (epochS < MIN_VALID_EPOCH) return;
+  syncEpoch_ = epochS;
+  syncMs_ = nowMs();
+  timeValid_ = true;
+  timeSource_ = source;
+#if RTC_DS3231
+  if (source != TIME_RTC) rtcWrite(epochS);
+#endif
 }
 
 void Controller::applyTransitions() {

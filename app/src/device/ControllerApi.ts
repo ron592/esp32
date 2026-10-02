@@ -8,15 +8,18 @@ import type {
 import { PROTOCOL_VERSION } from '../protocol/constants';
 import type {
   HelloResult,
+  SessionResult,
   WireAuto,
   WireConfig,
+  WireNet,
   WireSchedule,
   WireState,
 } from '../protocol/messages';
-import type { ControllerClient } from './ControllerClient';
+import type { ControllerClient, RequestOptions } from './ControllerClient';
 
-// Retry policy. Retries reuse the command id (see ControllerClient), and are
-// only used for reads and idempotent writes. `zone.start` is never retried.
+// Retry policy. Retries reuse the command id and session (see ControllerClient)
+// and are only used for reads and idempotent writes. `zone.start` is never
+// retried: when its answer is lost the app reads the state instead.
 const READ = { retries: 1 };
 const IDEMPOTENT_WRITE = { retries: 1 };
 const STOP = { retries: 2, timeoutMs: 4000 };
@@ -76,7 +79,7 @@ export function encodeAuto(a: AutoRule): WireAuto {
   return { z: a.zone, en: a.enabled ? 1 : 0, s: a.sensor, lo: a.startBelow, hi: a.stopAbove, max: a.maxRunS, gap: a.minIntervalS };
 }
 
-/** Typed commands of protocol v1. */
+/** Typed commands of the local network API v2. */
 export class ControllerApi {
   constructor(
     readonly client: ControllerClient,
@@ -87,12 +90,35 @@ export class ControllerApi {
     return this.client.request<HelloResult>('hello', { proto: PROTOCOL_VERSION }, READ);
   }
 
-  claim(keyHex: string, label: string): Promise<void> {
-    return this.client.request('claim', { key: keyHex, label }, IDEMPOTENT_WRITE);
+  /**
+   * Registers a new owner key. `code` is the one-time claim token from Wi-Fi
+   * setup, or the setup code printed on the controller. Only accepted while
+   * the pairing window is open. Starts a session.
+   */
+  async claim(keyHex: string, label: string, code: string): Promise<SessionResult> {
+    const r = await this.client.request<SessionResult>('claim', { key: keyHex, label, code }, NO_RETRY);
+    this.client.token = r.tok;
+    return r;
   }
 
-  auth(clientNonceHex: string, macHex: string): Promise<void> {
-    return this.client.request('auth', { cn: clientNonceHex, mac: macHex }, NO_RETRY);
+  /** Proves possession of the owner key for `nonce` (from hello). Starts a session. */
+  async auth(nonceHex: string, clientNonceHex: string, macHex: string): Promise<SessionResult> {
+    const r = await this.client.request<SessionResult>('auth', { n: nonceHex, cn: clientNonceHex, mac: macHex }, NO_RETRY);
+    this.client.token = r.tok;
+    return r;
+  }
+
+  /** Ends the session on the controller (best effort). */
+  async endSession(): Promise<void> {
+    try {
+      await this.client.request('session.end', undefined, { retries: 0, timeoutMs: 2000 });
+    } finally {
+      this.client.token = null;
+    }
+  }
+
+  getNet(): Promise<WireNet> {
+    return this.client.request<WireNet>('net.get', undefined, READ);
   }
 
   async getConfig(): Promise<ControllerConfig> {
@@ -107,8 +133,8 @@ export class ControllerApi {
     };
   }
 
-  async getState(): Promise<ControllerState> {
-    return this.state(await this.client.request<WireState>('state.get', undefined, READ));
+  async getState(options: RequestOptions = READ): Promise<ControllerState> {
+    return this.state(await this.client.request<WireState>('state.get', undefined, options));
   }
 
   async startZone(zone: number, durationS: number): Promise<ControllerState> {

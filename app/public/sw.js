@@ -1,7 +1,7 @@
-// Minimal app-shell service worker: lets the installed app open without a
-// network. It does not (and cannot) add Bluetooth support to a browser that
-// lacks Web Bluetooth.
-const CACHE = 'irrigation-shell-v1';
+// Minimal app-shell service worker: lets the installed app open (and show its
+// last, clearly dated data) when the controller cannot be reached. API calls
+// are POST requests and never go through the cache.
+const CACHE = 'irrigation-shell-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', './manifest.webmanifest', './icon.svg'])));

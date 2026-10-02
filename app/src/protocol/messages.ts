@@ -1,4 +1,4 @@
-// Wire-level message shapes (compact keys to keep BLE payloads small).
+// Wire-level message shapes (compact keys keep the controller's JSON small).
 // Full description: docs/PROTOCOL.md.
 
 import type { DeviceErrorCode } from './constants';
@@ -13,24 +13,38 @@ export type WireResponse =
   | { id: number; ok: true; r?: unknown }
   | { id: number; ok: false; e: DeviceErrorCode; m?: string };
 
-export interface WireEvent {
-  ev: string;
-  d: unknown;
-}
-
 export interface HelloResult {
   proto: number;
   fw: string;
   model: string;
   /** Stable controller id (derived from the MAC address). */
   dev: string;
+  /** Local host name without domain, e.g. "irrig-a1b2c3". */
+  host: string;
   claimed: boolean;
   /** True while the pairing window is open. */
   pairing: boolean;
-  /** Session nonce (hex) for challenge–response authentication. */
+  /** One-time challenge (hex) for the next `auth`, valid for a few seconds. */
   nonce: string;
-  /** Negotiated ATT MTU as seen by the controller. */
-  mtu: number;
+}
+
+/** Answer of `auth` and `claim`: a session token for the Authorization header. */
+export interface SessionResult {
+  tok: string;
+  /** Idle lifetime in seconds; every authorized request extends it. */
+  ttl: number;
+}
+
+export interface WireNet {
+  ssid: string;
+  rssi: number;
+  ip: string;
+  host: string;
+  /** Certificate the controller serves: SHA-256 of the CA, leaf expiry (UTC epoch s). */
+  ca: string;
+  exp: number;
+  /** Clock source: 0 none, 1 phone, 2 network time (SNTP), 3 RTC module. */
+  ts: number;
 }
 
 export interface WireConfig {

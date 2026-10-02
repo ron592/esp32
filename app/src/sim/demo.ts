@@ -1,103 +1,66 @@
-import type { DeviceConnector, PickedDevice, Transport } from '../transport/Transport';
+import { TransportError, type DeviceConnector, type RpcTransport } from '../transport/Transport';
 import { SimController, type SimNv, type SimStorage } from './SimController';
 
-const NVS_KEY = 'irrigation.demo.nvs.v1';
+const NVS_KEY = 'irrigation.demo.nvs.v2';
 
-class SimTransport implements Transport {
-  onFrame: ((frame: Uint8Array) => void) | null = null;
-  onDisconnect: (() => void) | null = null;
-  private open = true;
-
-  constructor(
-    private sim: SimController,
-    private latencyMs: number,
-  ) {
-    sim.connect();
-    sim.onNotify = (frame) => this.later(() => this.open && this.onFrame?.(frame));
-    sim.onLinkDrop = () => this.closed();
-  }
-
-  private later(fn: () => void): void {
-    if (this.latencyMs > 0) setTimeout(fn, this.latencyMs);
-    else queueMicrotask(fn);
-  }
-
-  write(frame: Uint8Array): Promise<void> {
-    if (!this.open) return Promise.reject(new Error('not connected'));
-    const copy = frame.slice();
-    return new Promise((resolve) => {
-      this.later(() => {
-        if (this.open) this.sim.receiveFrame(copy);
-        resolve();
-      });
-    });
-  }
-
-  isConnected(): boolean {
-    return this.open;
-  }
-
-  disconnect(): void {
-    if (!this.open) return;
-    this.sim.disconnect();
-    this.closed();
-  }
-
-  /** Link loss that neither side asked for (out of range). */
-  dropLink(): void {
-    this.disconnect();
-  }
-
-  private closed(): void {
-    if (!this.open) return;
-    this.open = false;
-    this.sim.onNotify = null;
-    this.sim.onLinkDrop = null;
-    this.onDisconnect?.();
-  }
-}
-
-/** Stands in for the Bluetooth chooser + GATT link, backed by a SimController. */
-export class DemoConnector implements DeviceConnector {
+/** Stands in for HTTPS over the home network, backed by a SimController. */
+export class DemoConnector implements DeviceConnector, RpcTransport {
   readonly kind = 'demo' as const;
-  /** Simulates a controller that is switched off or out of range. */
+  /** Simulates a controller that is switched off or not on the network. */
   unreachable = false;
-  private transport: SimTransport | null = null;
+  private outageUntil = 0;
 
   constructor(
     readonly sim: SimController,
     private latencyMs = 70,
+    private now: () => number = Date.now,
   ) {}
 
   isSupported(): boolean {
     return true;
   }
 
-  async pick(): Promise<PickedDevice> {
-    return {
-      bleName: this.sim.hw.bleName,
-      connect: () => this.connect(),
-    };
+  address(): string {
+    return `${this.sim.hw.host}.local`;
   }
 
-  private connect(): Promise<Transport> {
+  transport(): RpcTransport {
+    return this;
+  }
+
+  /** The home router restarts: nothing reaches the controller for a while. */
+  routerOutage(ms = 20000): void {
+    this.outageUntil = this.now() + ms;
+  }
+
+  private reachable(): boolean {
+    return !this.unreachable && this.now() >= this.outageUntil;
+  }
+
+  send(body: string, token: string | null, timeoutMs: number): Promise<string> {
     return new Promise((resolve, reject) => {
-      const finish = (): void => {
-        if (this.unreachable) {
-          reject(new Error('demo controller unreachable'));
+      const lost = (): void => {
+        // Nothing comes back: the browser gives up after its timeout.
+        setTimeout(() => reject(new TransportError('timeout')), Math.max(0, timeoutMs - this.latencyMs));
+      };
+      this.later(() => {
+        if (!this.reachable()) {
+          lost();
           return;
         }
-        this.transport?.disconnect();
-        this.transport = new SimTransport(this.sim, this.latencyMs);
-        resolve(this.transport);
-      };
-      if (this.latencyMs > 0) setTimeout(finish, this.latencyMs * 6);
-      else queueMicrotask(finish);
+        const answer = this.sim.handleRpc(body, token);
+        if (answer === null) {
+          lost();
+          return;
+        }
+        this.later(() => (this.reachable() ? resolve(answer) : lost()));
+      });
     });
   }
 
-  dropLink(): void {
-    this.transport?.dropLink();
+  private later(fn: () => void): void {
+    if (this.latencyMs > 0) setTimeout(fn, this.latencyMs);
+    else queueMicrotask(fn);
   }
 }
 
@@ -126,9 +89,10 @@ export function createDemoConnector(): DemoConnector {
   const sim = new SimController(
     {
       deviceId: 'DEMO01',
-      bleName: 'Irrig-DEMO',
+      host: 'irrig-demo01',
+      setupCode: 'demo4demo4de',
       model: 'demo',
-      fw: '1.0.0-demo',
+      fw: '2.0.0-demo',
       zones: 3,
       maxConcurrent: 1,
       maxSchedules: 8,

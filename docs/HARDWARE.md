@@ -12,15 +12,19 @@ check against your own board.
 
 ## 1. Supported boards
 
-Any ESP32 with Bluetooth LE works. Three PlatformIO environments are provided:
+The controller uses 2.4 GHz Wi-Fi (WPA2/WPA3-Personal) and needs **4 MB of
+flash** (firmware ≈ 1.1 MB, web app ≈ 0.3 MB, see `firmware/partitions.csv`).
+Three PlatformIO environments are provided, all compiled:
 
-| Environment | Board | Default zone pins | Pairing button |
+| Environment | Board | Default zone pins | Button |
 | --- | --- | --- | --- |
 | `esp32c3` (default) | ESP32-C3-DevKitM-1 | GPIO 5, 6, 7 | GPIO 9 (BOOT) |
 | `esp32dev` | ESP32 DevKit (WROOM-32) | GPIO 25, 26, 27 | GPIO 0 (BOOT) |
 | `esp32s3` | ESP32-S3-DevKitC-1 | GPIO 4, 5, 6 | GPIO 0 (BOOT) |
 
-ESP32-S2 has no Bluetooth and cannot be used.
+The ESP32 radio is 2.4 GHz only: a router that only offers 5 GHz cannot be
+used. Place the controller where the 2.4 GHz signal is reasonable (Settings →
+Network in the app shows the signal strength).
 
 All pin assignments, the zone count, valve polarity, sensor list and limits are
 in [`firmware/include/config.h`](../firmware/include/config.h). The zone count
@@ -109,21 +113,33 @@ Not supported in this version: resistive probes, digital (I²C/RS-485) soil
 sensors, rain sensors, flow meters. Water consumption is therefore not shown
 anywhere in the app.
 
-## 5. Pairing button and status LED
+## 5. Button and status LED
 
-- **Short press** on the pairing button opens the pairing window for 2 minutes.
-- **Hold 10 s**: factory reset (erases owners, schedules, settings).
+The button is the controller's proof of physical access
+([`SECURITY.md`](SECURITY.md)):
+
+| Action | Effect |
+| --- | --- |
+| Short press (< 2 s) | Pairing window for 10 minutes (register a phone) · in setup mode: close the setup network |
+| Hold 5 s | Wi-Fi setup mode: temporary access point for 15 minutes |
+| Hold 15 s | Full reset: Wi-Fi, certificates, owners, schedules, settings (the setup code stays) |
+
 - The BOOT button on the dev kits is used by default. Do not hold it during
-  power-up — that puts the chip into download mode.
-- With no button (`PAIRING_BUTTON_PIN -1`), pairing is only possible in the
-  5 minutes after power-up while the controller has no owner.
-- `STATUS_LED_PIN` (optional, plain LED): blinks while the pairing window is
-  open, steady while a phone is connected.
+  power-up — that puts the chip into download mode. For an installed
+  controller, wire a separate push button to `BUTTON_PIN` and fit it inside
+  the enclosure.
+- With no button (`BUTTON_PIN -1`), setup mode only opens on power-up without
+  saved Wi-Fi, and registering a phone only in the 5 minutes after power-up
+  while the controller has no owner.
+- `STATUS_LED_PIN` (optional, plain LED): fast blink = setup mode, slow blink
+  = pairing window, steady = on the home network, off = not connected.
+- Put the **setup code** (§7) on a label next to the button.
 
 ## 6. Real-time clock (optional)
 
 The ESP32 has no battery-backed clock. Without one, the time is lost at every
-restart and scheduled watering is suspended until a phone connects.
+restart, and scheduled watering is suspended until network time (when the
+router has internet) or a phone provides it.
 
 To keep schedules running through power cuts, add a **DS3231** module on I²C and
 set `RTC_DS3231 1` (and the SDA/SCL pins if not the board defaults). The
@@ -131,28 +147,28 @@ firmware then reads the time at boot and writes it on every sync.
 
 ## 7. Building and flashing
 
-Install [PlatformIO](https://platformio.org/install) (VS Code extension or CLI), then:
+Install [PlatformIO](https://platformio.org/install) (VS Code extension or CLI)
+and Node.js, then:
 
 ```
-cd firmware
-pio run -e esp32c3 -t upload      # or esp32dev / esp32s3
+cd app && npm install && npm run build:device     # web app → firmware/data/www
+cd ../firmware
+pio run -e esp32c3 -t upload       # firmware (or esp32dev / esp32s3)
+pio run -e esp32c3 -t uploadfs     # web app
 pio device monitor
 ```
 
 On Windows, if package installation fails with a path-length error, enable long
 paths or set `PLATFORMIO_CORE_DIR` to a short path (e.g. `C:\pio`).
 
-At boot the serial monitor prints the Bluetooth name (`Irrig-XXXX`), firmware
-and protocol versions, and the zone and sensor counts.
+At boot the serial monitor prints the host name (`irrig-xxxxxx`), firmware and
+API versions, zone and sensor counts and the CA fingerprint; in setup mode
+also the setup network name and the **setup code** (write it on the label).
+The home Wi-Fi password is never printed.
 
 ## 8. First power-up checklist
 
-1. Flash with **no valves connected** and check the serial output.
-2. Measure each zone output: it must be at its OFF level after reset.
-3. Pair from the app (the controller is unowned, so the pairing window is open
-   for 5 minutes after power-up; otherwise press the button).
-4. Start a 1-minute run on each zone and watch the output with a meter or LED;
-   it must switch off by itself after one minute.
-5. Start a run, then close the browser: the output must still switch off on time.
-6. Start a run, then press reset: the output must be OFF after the restart.
-7. Only then connect the valve drivers and valves.
+See [`SETUP.md` §8](SETUP.md#8-first-run-checklist-real-hardware): flash with
+**no valves connected**, check the outputs are OFF after reset, run Wi-Fi
+setup, run `firmware/tools/api_smoke.py` and the phone milestone, then the
+browser-closed, router-off and reset tests, and only then connect valves.

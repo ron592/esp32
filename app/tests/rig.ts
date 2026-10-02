@@ -1,11 +1,11 @@
-// Test rig: the real app stack (store → api → client → framing) wired to the
+// Test rig: the real app stack (store → api → client → transport) wired to the
 // simulated controller. NOTE: everything here is SIMULATED verification — no
-// physical ESP32 or radio link is involved.
+// physical ESP32, router or phone is involved.
 
 import { vi } from 'vitest';
 import { ControllerApi } from '../src/device/ControllerApi';
 import { ControllerClient } from '../src/device/ControllerClient';
-import { toHex, randomBytes, authMac } from '../src/protocol/crypto';
+import { authMac, randomBytes, toHex } from '../src/protocol/crypto';
 import { DemoConnector } from '../src/sim/demo';
 import { MemoryStorage, SimController, type SimHardware } from '../src/sim/SimController';
 import { AppStore, type KeyValueStore } from '../src/store/AppStore';
@@ -22,11 +22,14 @@ export class MemoryKv implements KeyValueStore {
   }
 }
 
+export const SETUP_CODE = 'k7qm4rtx2pab';
+
 export const HW: SimHardware = {
   deviceId: 'TEST01',
-  bleName: 'Irrig-TEST',
+  host: 'irrig-test01',
+  setupCode: SETUP_CODE,
   model: 'sim',
-  fw: '1.0.0',
+  fw: '2.0.0',
   zones: 3,
   maxConcurrent: 1,
   maxSchedules: 8,
@@ -41,7 +44,7 @@ export function makeRig(hw: Partial<SimHardware> = {}) {
   sim.start();
   const connector = new DemoConnector(sim, 0);
   const kv = new MemoryKv();
-  const store = new AppStore({ ble: connector, demo: connector }, kv);
+  const store = new AppStore({ wifi: connector, demo: connector }, kv);
   return { sim, connector, kv, store };
 }
 
@@ -53,20 +56,20 @@ export async function makeApi(hw: Partial<SimHardware> = {}) {
   sim.start();
   const connector = new DemoConnector(sim, 0);
   const keyHex = toHex(randomBytes(32));
+  /** A fresh client without a session (like a newly opened page). */
   const link = async () => {
-    const picked = await connector.pick();
-    const client = new ControllerClient(await picked.connect());
+    const client = new ControllerClient(connector.transport());
     const api = new ControllerApi(client);
     const hello = await api.hello();
-    client.setMtu(hello.mtu);
     return { client, api, hello };
   };
   const first = await link();
-  await first.api.claim(keyHex, 'test');
+  await first.api.claim(keyHex, 'test', SETUP_CODE);
+  /** A fresh client that authenticates with the owner key. */
   const relink = async () => {
     const next = await link();
     const cn = toHex(randomBytes(16));
-    await next.api.auth(cn, authMac(keyHex, next.hello.nonce, cn));
+    await next.api.auth(next.hello.nonce, cn, authMac(keyHex, next.hello.nonce, cn));
     return next;
   };
   return { sim, connector, keyHex, link, relink, ...first };
@@ -74,4 +77,16 @@ export async function makeApi(hw: Partial<SimHardware> = {}) {
 
 export function advance(ms: number): Promise<unknown> {
   return vi.advanceTimersByTimeAsync(ms);
+}
+
+/**
+ * Lets time pass while a phone keeps polling (as the app does every few
+ * seconds), so the session stays alive across long simulated periods.
+ */
+export async function advancePolling(api: ControllerApi, ms: number): Promise<void> {
+  const step = 10 * 60000;
+  for (let left = ms; left > 0; left -= step) {
+    await vi.advanceTimersByTimeAsync(Math.min(step, left));
+    await api.getState();
+  }
 }

@@ -1,14 +1,14 @@
-// Application state and device orchestration. No React, no Bluetooth APIs:
+// Application state and device orchestration. No React, no network APIs:
 // everything device-related goes through DeviceConnector / ControllerApi.
 
-import { ControllerApi, decodeState } from '../device/ControllerApi';
+import { ControllerApi } from '../device/ControllerApi';
 import { ControllerClient, ControllerError } from '../device/ControllerClient';
 import { buildTimeSync } from '../domain/time';
 import type { AutoRule, ControllerConfig, ControllerState, Schedule } from '../domain/types';
 import { KEY_BYTES, NONCE_BYTES, PROTOCOL_VERSION, type ErrorCode } from '../protocol/constants';
 import { authMac, randomBytes, toHex } from '../protocol/crypto';
-import type { HelloResult, WireEvent, WireState } from '../protocol/messages';
-import { ChooserCancelledError, type DeviceConnector, type PickedDevice } from '../transport/Transport';
+import type { HelloResult, WireNet } from '../protocol/messages';
+import type { DeviceConnector } from '../transport/Transport';
 
 export type ConnStatus = 'idle' | 'connecting' | 'handshake' | 'needs-claim' | 'connected' | 'reconnecting';
 
@@ -39,7 +39,8 @@ export interface SavedDevice {
   deviceId: string;
   name: string;
   location: string;
-  bleName: string;
+  /** Address the controller was reached at, e.g. "irrig-a1b2c3.local". */
+  address: string;
   /** Owner key for this controller; empty when it must be paired again. */
   keyHex: string;
   demo: boolean;
@@ -68,9 +69,13 @@ export interface AppState {
     pairingOpen: boolean;
     /** The saved key was rejected — the controller was reset or the phone removed. */
     keyRejected: boolean;
+    /** One-time claim token handed over by Wi-Fi setup (from the page address). */
+    claimCode: string | null;
   };
   /** Fresh data of the connected controller. */
   live: DeviceData | null;
+  /** Network details of the connected controller (Settings). */
+  net: WireNet | null;
   pendingZones: Record<number, 'start' | 'stop'>;
   stopAllPending: boolean;
   zoneErrors: Record<number, ZoneCommandError>;
@@ -83,15 +88,26 @@ export interface KeyValueStore {
 }
 
 interface Session {
-  picked: PickedDevice;
+  connector: DeviceConnector;
   client: ControllerClient;
   api: ControllerApi;
   hello: HelloResult | null;
   demo: boolean;
+  generation: number;
+  pollTimer: ReturnType<typeof setTimeout> | null;
+  pollFailures: number;
+  reauthing: Promise<void> | null;
 }
 
-const STORAGE_KEY = 'irrigation.devices.v1';
-const RECONNECT_DELAYS_MS = [1000, 3000, 6000];
+const STORAGE_KEY = 'irrigation.devices.v2';
+/** Live status: the app asks the controller for its state this often while visible. */
+export const POLL_MS = 2000;
+const POLL_TIMEOUT_MS = 4000;
+const POLL_RETRY_MS = 1000;
+/** Missed polls in a row before the controller counts as unreachable. */
+const POLL_FAILURES_LOST = 2;
+/** Back-off between reconnect attempts. With each attempt's own timeout the app keeps trying for about 4–5 minutes, then shows "not connected" with a Connect button. */
+const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 15000, 30000, 30000, 30000, 30000];
 
 function omit<T>(record: Record<number, T>, key: number): Record<number, T> {
   const copy = { ...record };
@@ -106,18 +122,18 @@ export class AppStore {
   /** Bumped whenever the current connection attempt is superseded. */
   private generation = 0;
   private reconnecting = false;
-  /** Devices chosen during this page session, reusable without the chooser. */
-  private picked = new Map<string, PickedDevice>();
+  private visible = true;
 
   constructor(
-    private connectors: { ble: DeviceConnector; demo: DeviceConnector },
+    private connectors: { wifi: DeviceConnector; demo: DeviceConnector },
     private storage: KeyValueStore | null,
     private now: () => number = Date.now,
   ) {
     this.state = {
       saved: this.loadSaved(),
-      conn: { status: 'idle', deviceId: null, demo: false, error: null, pairingOpen: false, keyRejected: false },
+      conn: { status: 'idle', deviceId: null, demo: false, error: null, pairingOpen: false, keyRejected: false, claimCode: null },
       live: null,
+      net: null,
       pendingZones: {},
       stopAllPending: false,
       zoneErrors: {},
@@ -181,61 +197,85 @@ export class AppStore {
     this.setSaved(this.state.saved.filter((d) => d.deviceId !== deviceId));
   }
 
+  // ── page lifecycle ─────────────────────────────────────────────────────
+
+  /** Wi-Fi setup handed over a one-time claim token through the page address. */
+  setClaimCode(code: string | null): void {
+    this.setConn({ claimCode: code });
+  }
+
+  /**
+   * The page went to the background (or came back). Polling pauses while
+   * hidden; on return the controller's state is read at once.
+   */
+  setVisible(visible: boolean): void {
+    if (this.visible === visible) return;
+    this.visible = visible;
+    const session = this.session;
+    if (visible && session && this.state.conn.status === 'connected') this.schedulePoll(session, 0);
+  }
+
   // ── connecting ─────────────────────────────────────────────────────────
 
-  isSupported(kind: 'ble' | 'demo'): boolean {
+  isSupported(kind: 'wifi' | 'demo'): boolean {
     return this.connectors[kind].isSupported();
   }
 
-  /** Add-device flow: opens the chooser, connects and checks ownership. Needs a user gesture. */
-  async pair(kind: 'ble' | 'demo'): Promise<void> {
-    const picked = await this.pick(kind);
-    await this.open(picked, null, kind === 'demo', 'connecting');
+  /** The controller that served this page, as shown to the user. */
+  address(kind: 'wifi' | 'demo'): string {
+    return this.connectors[kind].address();
   }
 
-  /** Connects to a saved controller. Needs a user gesture (the chooser may open). */
+  /** Add-device flow: talks to the controller, then checks ownership. */
+  async pair(kind: 'wifi' | 'demo'): Promise<void> {
+    await this.open(this.connector(kind), null, kind === 'demo', 'connecting');
+  }
+
+  /** Connects to a saved controller. */
   async connectSaved(deviceId: string): Promise<void> {
     const saved = this.savedDevice(deviceId);
     if (!saved) return;
-    const kind = saved.demo ? 'demo' : 'ble';
-    // Reuse the device object from this page session when we still have it;
-    // otherwise the browser requires choosing the device again.
-    const picked = this.picked.get(deviceId) ?? (await this.pick(kind, saved.bleName || undefined));
-    await this.open(picked, deviceId, saved.demo, 'connecting');
+    await this.open(this.connector(saved.demo ? 'demo' : 'wifi'), deviceId, saved.demo, 'connecting');
   }
 
-  private async pick(kind: 'ble' | 'demo', preferredName?: string): Promise<PickedDevice> {
+  /** At start-up: connect to the controller that served this page if it is already set up here. */
+  async autoConnect(): Promise<void> {
+    if (!this.connectors.wifi.isSupported()) return;
+    const saved = this.state.saved.find((d) => !d.demo && d.keyHex);
+    if (!saved || this.state.conn.status !== 'idle') return;
+    await this.connectSaved(saved.deviceId).catch(() => undefined);
+  }
+
+  private connector(kind: 'wifi' | 'demo'): DeviceConnector {
     const connector = this.connectors[kind];
     if (!connector.isSupported()) {
       this.setConn({ error: 'UNSUPPORTED_BROWSER' });
       throw new ConnectError('UNSUPPORTED_BROWSER');
     }
-    try {
-      return await connector.pick(preferredName);
-    } catch (err) {
-      if (err instanceof ChooserCancelledError) throw new ConnectError('CANCELLED');
-      this.setConn({ error: 'CONNECT_FAILED' });
-      throw new ConnectError('CONNECT_FAILED');
-    }
+    return connector;
   }
 
   /** Ends the connection on purpose. Does not change anything on the controller. */
   disconnect(): void {
     this.generation++;
-    this.session?.client.close();
+    const session = this.session;
+    this.session = null;
+    if (session) this.closeSession(session, true);
     this.failPendingCommands();
-    this.set({ live: null });
+    this.set({ live: null, net: null });
     this.setConn({ status: 'idle', error: null, pairingOpen: false, keyRejected: false });
   }
 
-  private async open(
-    picked: PickedDevice,
-    expectDeviceId: string | null,
-    demo: boolean,
-    phase: 'connecting' | 'reconnecting',
-  ): Promise<void> {
+  private closeSession(session: Session, endOnController: boolean): void {
+    if (session.pollTimer) clearTimeout(session.pollTimer);
+    session.pollTimer = null;
+    if (endOnController && session.client.token) void session.api.endSession().catch(() => undefined);
+    session.client.close();
+  }
+
+  private async open(connector: DeviceConnector, expectDeviceId: string | null, demo: boolean, phase: 'connecting' | 'reconnecting'): Promise<void> {
     const generation = ++this.generation;
-    this.session?.client.close();
+    if (this.session) this.closeSession(this.session, false);
     this.session = null;
     this.set({ live: phase === 'reconnecting' ? this.state.live : null });
     this.setConn({ status: phase, deviceId: expectDeviceId, demo, error: null, pairingOpen: false, keyRejected: false });
@@ -243,46 +283,44 @@ export class AppStore {
     const fail = (code: ConnErrorCode): never => {
       if (generation === this.generation) {
         this.generation++;
-        this.session?.client.close();
+        if (this.session) this.closeSession(this.session, false);
+        this.session = null;
         // While reconnecting, a failed attempt is retried by reconnect(),
         // which also decides when to give up.
         if (!(phase === 'reconnecting' && code === 'CONNECT_FAILED')) {
-          this.set({ live: null });
+          this.set({ live: null, net: null });
           this.setConn({ status: 'idle', error: code });
         }
       }
       throw new ConnectError(code);
     };
 
-    let session: Session;
-    try {
-      const transport = await picked.connect();
-      if (generation !== this.generation) {
-        transport.disconnect();
-        throw new ConnectError('CANCELLED');
-      }
-      const client = new ControllerClient(transport);
-      session = { picked, client, api: new ControllerApi(client, this.now), hello: null, demo };
-      this.session = session;
-      client.onClosed = () => this.handleLinkLost(generation);
-      client.onEvent = (event) => this.handleEvent(generation, event);
-    } catch (err) {
-      if (err instanceof ConnectError) throw err;
-      return fail('CONNECT_FAILED');
-    }
+    const client = new ControllerClient(connector.transport());
+    const session: Session = {
+      connector,
+      client,
+      api: new ControllerApi(client, this.now),
+      hello: null,
+      demo,
+      generation,
+      pollTimer: null,
+      pollFailures: 0,
+      reauthing: null,
+    };
+    this.session = session;
 
     if (phase === 'connecting') this.setConn({ status: 'handshake' });
     let hello: HelloResult;
     try {
       hello = await session.api.hello();
     } catch (err) {
+      if (generation !== this.generation) throw new ConnectError('CANCELLED');
       return fail(err instanceof ControllerError && err.code === 'UNSUPPORTED_VERSION' ? 'UNSUPPORTED_VERSION' : 'CONNECT_FAILED');
     }
+    if (generation !== this.generation) throw new ConnectError('CANCELLED');
     if (hello.proto !== PROTOCOL_VERSION) return fail('UNSUPPORTED_VERSION');
     if (expectDeviceId && hello.dev !== expectDeviceId) return fail('WRONG_DEVICE');
-    session.client.setMtu(hello.mtu);
     session.hello = hello;
-    this.picked.set(hello.dev, picked);
     this.setConn({ deviceId: hello.dev, pairingOpen: hello.pairing });
 
     const saved = this.savedDevice(hello.dev);
@@ -291,9 +329,9 @@ export class AppStore {
       return;
     }
     try {
-      const clientNonce = toHex(randomBytes(NONCE_BYTES));
-      await session.api.auth(clientNonce, authMac(saved.keyHex, hello.nonce, clientNonce));
+      await this.authenticate(session, saved.keyHex, hello);
     } catch (err) {
+      if (generation !== this.generation) throw new ConnectError('CANCELLED');
       if (err instanceof ControllerError && err.code === 'AUTH_FAILED') {
         // The controller no longer knows this phone; it has to be paired again.
         this.setConn({ status: 'needs-claim', keyRejected: true });
@@ -304,7 +342,24 @@ export class AppStore {
     try {
       await this.loadAll(session);
     } catch {
+      if (generation !== this.generation) throw new ConnectError('CANCELLED');
       return fail('CONNECT_FAILED');
+    }
+  }
+
+  /** Challenge–response with the owner key; the controller answers with a session token. */
+  private async authenticate(session: Session, keyHex: string, hello?: HelloResult): Promise<void> {
+    for (let attempt = 0; ; attempt++) {
+      const challenge = hello && attempt === 0 ? hello : await session.api.hello();
+      session.hello = challenge;
+      const clientNonce = toHex(randomBytes(NONCE_BYTES));
+      try {
+        await session.api.auth(challenge.nonce, clientNonce, authMac(keyHex, challenge.nonce, clientNonce));
+        return;
+      } catch (err) {
+        // The challenge expired or was pushed out (many requests at once): ask for a new one.
+        if (!(err instanceof ControllerError && err.code === 'BAD_CHALLENGE') || attempt >= 2) throw err;
+      }
     }
   }
 
@@ -319,23 +374,25 @@ export class AppStore {
   }
 
   /**
-   * Registers this phone as an owner of the connected controller. Only works
-   * while the controller's pairing window is open (button press / first boot).
+   * Registers this phone as an owner of the connected controller. Needs the
+   * pairing window to be open (button press, first power-up, or just after
+   * Wi-Fi setup) and proof of physical access: the claim token from Wi-Fi
+   * setup or the setup code printed on the controller.
    */
-  async claim(label: string): Promise<void> {
+  async claim(label: string, code: string): Promise<void> {
     const session = this.session;
     const hello = session?.hello;
     if (!session || !hello || this.state.conn.status !== 'needs-claim') {
       throw new ControllerError('NOT_CONNECTED', false);
     }
     const keyHex = toHex(randomBytes(KEY_BYTES));
-    await session.api.claim(keyHex, label);
+    await session.api.claim(keyHex, label, code);
     const existing = this.savedDevice(hello.dev);
     const record: SavedDevice = {
       deviceId: hello.dev,
       name: existing?.name ?? '',
       location: existing?.location ?? '',
-      bleName: session.picked.bleName || existing?.bleName || '',
+      address: session.connector.address() || existing?.address || '',
       keyHex,
       demo: session.demo,
       model: hello.model,
@@ -343,7 +400,7 @@ export class AppStore {
       snapshot: existing?.snapshot ?? null,
     };
     this.setSaved(existing ? this.state.saved.map((d) => (d.deviceId === hello.dev ? record : d)) : [...this.state.saved, record]);
-    this.setConn({ keyRejected: false });
+    this.setConn({ keyRejected: false, claimCode: null });
     try {
       await this.loadAll(session);
     } catch (err) {
@@ -358,17 +415,21 @@ export class AppStore {
   private async loadAll(session: Session): Promise<void> {
     const hello = session.hello!;
     const config = await session.api.getConfig();
-    // The phone clock is the time reference; every connection refreshes the
-    // controller clock and its upcoming daylight-saving changes.
+    // The phone clock is a time reference (next to network time when the
+    // router has internet); every session refreshes the controller clock and
+    // its upcoming daylight-saving changes.
     const state = await session.api.setTime(buildTimeSync(this.now()));
     const schedules = await session.api.listSchedules();
     const autos = config.automation ? await session.api.listAuto() : [];
+    const net = await session.api.getNet().catch(() => null);
     if (this.session !== session) return;
     this.patchSaved(hello.dev, { model: hello.model, firmware: hello.fw });
-    this.set({ clockSyncedAt: this.now(), pendingZones: {}, stopAllPending: false });
+    this.set({ clockSyncedAt: this.now(), pendingZones: {}, stopAllPending: false, net });
     this.setLive({ config, state, schedules, autos });
     this.markOutcomesKnown();
     this.setConn({ status: 'connected', error: null });
+    session.pollFailures = 0;
+    this.schedulePoll(session, POLL_MS);
   }
 
   private setLive(live: DeviceData): void {
@@ -379,11 +440,6 @@ export class AppStore {
 
   private patchLive(patch: Partial<DeviceData>): void {
     if (this.state.live) this.setLive({ ...this.state.live, ...patch });
-  }
-
-  private handleEvent(generation: number, event: WireEvent): void {
-    if (generation !== this.generation || event.ev !== 'state') return;
-    this.applyState(decodeState(event.d as WireState, this.now()));
   }
 
   private applyState(state: ControllerState): void {
@@ -397,24 +453,87 @@ export class AppStore {
     if (state.rev.config !== before.config) void this.reloadConfig().catch(() => undefined);
   }
 
-  private handleLinkLost(generation: number): void {
-    if (generation !== this.generation) return;
-    this.failPendingCommands();
-    // A drop in the middle of a reconnect attempt is handled by that attempt.
-    if (this.reconnecting) return;
-    const session = this.session;
-    if (!session || this.state.conn.status !== 'connected') {
-      this.generation++;
-      this.set({ live: null });
-      this.setConn({ status: 'idle', error: 'LINK_LOST' });
-      return;
+  // ── live status (polling) ──────────────────────────────────────────────
+
+  private schedulePoll(session: Session, delayMs: number): void {
+    if (session.pollTimer) clearTimeout(session.pollTimer);
+    session.pollTimer = setTimeout(() => {
+      session.pollTimer = null;
+      void this.poll(session);
+    }, delayMs);
+  }
+
+  private async poll(session: Session): Promise<void> {
+    if (this.session !== session || this.state.conn.status !== 'connected') return;
+    if (!this.visible) return; // resumed by setVisible(true)
+    try {
+      const state = await session.api.getState({ retries: 0, timeoutMs: POLL_TIMEOUT_MS });
+      if (this.session !== session) return;
+      session.pollFailures = 0;
+      this.applyState(state);
+      this.schedulePoll(session, POLL_MS);
+    } catch (err) {
+      if (this.session !== session) return;
+      const code = err instanceof ControllerError ? err.code : 'PROTOCOL';
+      if (code === 'SESSION_EXPIRED' || code === 'UNAUTHORIZED') {
+        // Restarted controller, or the session timed out: authenticate again
+        // and re-read everything. Nothing that was sent before is repeated.
+        await this.reauthenticate(session).catch(() => undefined);
+        return;
+      }
+      session.pollFailures++;
+      if (session.pollFailures >= POLL_FAILURES_LOST) {
+        this.handleLinkLost(session);
+        return;
+      }
+      this.schedulePoll(session, POLL_RETRY_MS);
     }
+  }
+
+  private reauthenticate(session: Session): Promise<void> {
+    if (session.reauthing) return session.reauthing;
+    const run = async (): Promise<void> => {
+      const deviceId = this.state.conn.deviceId;
+      const saved = this.savedDevice(deviceId);
+      if (!saved?.keyHex) {
+        this.handleLinkLost(session);
+        return;
+      }
+      try {
+        await this.authenticate(session, saved.keyHex);
+        if (this.session !== session) return;
+        await this.loadAll(session);
+      } catch (err) {
+        if (this.session !== session) return;
+        if (err instanceof ControllerError && err.code === 'AUTH_FAILED') {
+          this.generation++;
+          this.closeSession(session, false);
+          this.session = null;
+          this.set({ live: null, net: null });
+          this.setConn({ status: 'idle', error: null, keyRejected: true });
+          this.patchSaved(saved.deviceId, { keyHex: '' });
+          return;
+        }
+        this.handleLinkLost(session);
+      }
+    };
+    session.reauthing = run().finally(() => {
+      session.reauthing = null;
+    });
+    return session.reauthing;
+  }
+
+  private handleLinkLost(session: Session): void {
+    if (this.session !== session || this.reconnecting) return;
+    this.failPendingCommands();
+    this.closeSession(session, false);
     void this.reconnect(session, this.state.conn.deviceId);
   }
 
   /**
-   * After an unexpected drop: reconnect and read the controller's actual
-   * state. Commands that were in flight are never sent again.
+   * The controller stopped answering: keep trying for a while and, once it
+   * answers, authenticate and read its actual state. Commands that were in
+   * flight are never sent again.
    */
   private async reconnect(session: Session, deviceId: string | null): Promise<void> {
     this.reconnecting = true;
@@ -425,7 +544,7 @@ export class AppStore {
         await new Promise((resolve) => setTimeout(resolve, delay));
         if (generation !== this.generation) return;
         try {
-          await this.open(session.picked, deviceId, session.demo, 'reconnecting');
+          await this.open(session.connector, deviceId, session.demo, 'reconnecting');
           return;
         } catch (err) {
           // Anything but a plain connection failure already set the final state.
@@ -434,7 +553,8 @@ export class AppStore {
         }
       }
       this.generation++;
-      this.set({ live: null });
+      this.session = null;
+      this.set({ live: null, net: null });
       this.setConn({ status: 'idle', error: 'LINK_LOST' });
     } finally {
       this.reconnecting = false;
@@ -446,6 +566,13 @@ export class AppStore {
   private api(): ControllerApi {
     if (this.state.conn.status !== 'connected' || !this.session) throw new ControllerError('NOT_CONNECTED', false);
     return this.session.api;
+  }
+
+  /** A command was refused because the session ended: renew it in the background (the command is not repeated). */
+  private afterCommandError(err: unknown): void {
+    const session = this.session;
+    if (!session || !(err instanceof ControllerError)) return;
+    if (err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHORIZED') void this.reauthenticate(session).catch(() => undefined);
   }
 
   private failPendingCommands(): void {
@@ -465,6 +592,7 @@ export class AppStore {
       const error = err instanceof ControllerError ? err : new ControllerError('PROTOCOL', true);
       this.set({ zoneErrors: { ...this.state.zoneErrors, [zone]: { kind, code: error.code, outcomeUnknown: error.outcomeUnknown } } });
       if (error.outcomeUnknown) void this.rereadAfterUnknown();
+      this.afterCommandError(error);
       throw error;
     } finally {
       this.set({ pendingZones: omit(this.state.pendingZones, zone) });
@@ -488,6 +616,7 @@ export class AppStore {
       this.set({ zoneErrors: {} });
     } catch (err) {
       if (err instanceof ControllerError && err.outcomeUnknown) void this.rereadAfterUnknown();
+      this.afterCommandError(err);
       throw err;
     } finally {
       this.set({ stopAllPending: false });
@@ -510,7 +639,7 @@ export class AppStore {
       this.applyState(await this.api().getState());
       this.markOutcomesKnown();
     } catch {
-      // Still unknown; the disconnect/reconnect path takes over from here.
+      // Still unknown; polling and the reconnect path take over from here.
     }
   }
 
@@ -525,36 +654,45 @@ export class AppStore {
   }
 
   async syncClock(): Promise<void> {
-    this.applyState(await this.api().setTime(buildTimeSync(this.now())));
+    this.applyState(await this.withSession((api) => api.setTime(buildTimeSync(this.now()))));
     this.set({ clockSyncedAt: this.now() });
   }
 
   async saveSchedule(schedule: Schedule): Promise<void> {
-    await this.api().putSchedule(schedule);
+    await this.withSession((api) => api.putSchedule(schedule));
     await this.reloadSchedules();
   }
 
   async deleteSchedule(id: number): Promise<void> {
-    await this.api().deleteSchedule(id);
+    await this.withSession((api) => api.deleteSchedule(id));
     await this.reloadSchedules();
   }
 
   async saveAuto(rule: AutoRule): Promise<void> {
-    await this.api().putAuto(rule);
+    await this.withSession((api) => api.putAuto(rule));
     await this.reloadAutos();
   }
 
   async renameZone(zone: number, name: string): Promise<void> {
-    await this.api().renameZone(zone, name);
+    await this.withSession((api) => api.renameZone(zone, name));
     await this.reloadConfig();
   }
 
-  /** Wipes owners, schedules and settings on the controller, which then restarts. */
+  /** Wipes owners, schedules and settings on the controller, which then restarts. Wi-Fi settings stay. */
   async factoryReset(): Promise<void> {
     const deviceId = this.state.conn.deviceId;
-    await this.api().factoryReset();
+    await this.withSession((api) => api.factoryReset());
     if (deviceId) this.patchSaved(deviceId, { keyHex: '', snapshot: null });
     this.disconnect();
+  }
+
+  private async withSession<T>(run: (api: ControllerApi) => Promise<T>): Promise<T> {
+    try {
+      return await run(this.api());
+    } catch (err) {
+      this.afterCommandError(err);
+      throw err;
+    }
   }
 
   private async reloadSchedules(): Promise<void> {

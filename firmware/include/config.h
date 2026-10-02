@@ -13,17 +13,17 @@
   // Avoid the C3 strapping pins (2, 8, 9) for valve outputs.
   #define ZONE_PIN_LIST 5, 6, 7
   #define ZONE_CLOSE_PIN_LIST 10, 0, 1     // only used by the latching driver
-  #define PAIRING_BUTTON_PIN 9             // BOOT button on the dev kit
+  #define BUTTON_PIN 9                     // BOOT button on the dev kit
 #elif defined(BOARD_ESP32S3)
   #define BOARD_MODEL "esp32-s3"
   #define ZONE_PIN_LIST 4, 5, 6
   #define ZONE_CLOSE_PIN_LIST 15, 16, 17
-  #define PAIRING_BUTTON_PIN 0
+  #define BUTTON_PIN 0
 #else
   #define BOARD_MODEL "esp32"
   #define ZONE_PIN_LIST 25, 26, 27
   #define ZONE_CLOSE_PIN_LIST 32, 33, 23
-  #define PAIRING_BUTTON_PIN 0
+  #define BUTTON_PIN 0
 #endif
 
 // ── Zones / valve drivers ──────────────────────────────────────────────────
@@ -84,39 +84,51 @@ static const uint8_t ZONE_CLOSE_PINS[] = { ZONE_CLOSE_PIN_LIST };
 #define SENSOR_SAMPLE_MS 5000
 #define SENSOR_STALE_S 60
 
-// ── Pairing / ownership ────────────────────────────────────────────────────
-// Short press: open the pairing window. Hold 10 s: factory reset.
-// Set to -1 if the board has no usable button (pairing is then only possible
-// in the window after power-up while the controller has no owner).
-#define PAIRING_BUTTON_ACTIVE_LEVEL LOW
-#define PAIRING_WINDOW_S 120
+// ── Button: physical access ────────────────────────────────────────────────
+// Every security-relevant change needs someone at the controller:
+//   short press (< 2 s)  open the pairing window (register a phone) for PAIRING_WINDOW_S
+//   hold 5 s             Wi-Fi setup mode: temporary access point for SETUP_MODE_S
+//   hold 15 s            full reset: Wi-Fi, certificates, owners, schedules, settings
+// Set BUTTON_PIN to -1 if the board has no usable button: then setup mode only
+// opens on power-up without saved Wi-Fi, and pairing only in the window after
+// power-up while the controller has no owner.
+#define BUTTON_ACTIVE_LEVEL LOW
+#define PAIRING_WINDOW_S 600
 // While the controller has no owner, the window also opens after power-up.
 #define PAIRING_WINDOW_BOOT_S 300
-#define FACTORY_RESET_HOLD_S 10
+// After a successful Wi-Fi setup: pairing window and one-time claim token.
+#define PAIRING_WINDOW_SETUP_S 1800
+#define SETUP_HOLD_S 5
+#define FULL_RESET_HOLD_S 15
+
+// ── Wi-Fi ──────────────────────────────────────────────────────────────────
+// The temporary setup access point closes after this long without success.
+#define SETUP_MODE_S 900
+// After a successful setup it stays up a little longer so the phone can
+// download the certificate, unless the app closes it earlier.
+#define SETUP_LINGER_S 600
+// Reconnect back-off to the home router: 1 s, 2 s, 4 s … capped here. It never gives up.
+#define WIFI_BACKOFF_MAX_S 60
+// Network time (SNTP) is used when the router has internet; never required.
+#define NTP_SERVER_1 "pool.ntp.org"
+#define NTP_SERVER_2 "time.google.com"
 
 // Optional status LED (plain LED, not addressable). -1 = none.
-// Blinks while the pairing window is open, steady while a phone is connected.
+// Fast blink: Wi-Fi setup mode. Slow blink: pairing window open.
+// Steady: connected to the home network. Off: not connected.
 #ifndef STATUS_LED_PIN
 #define STATUS_LED_PIN -1
 #endif
 #define STATUS_LED_ACTIVE_LEVEL HIGH
 
 // ── Clock ──────────────────────────────────────────────────────────────────
-// 0 = no backup clock: after a restart the time is unknown and schedules are
-//     suspended until a phone connects (the app syncs the clock on connect).
+// Time sources, best first: DS3231 module (if fitted), network time (when the
+// router has internet), the phone (on every app session).
+// 0 = no backup clock: after a restart the time is unknown until network time
+//     or a phone provides it; until then scheduled watering is suspended.
 // 1 = DS3231 RTC module on I2C: schedules resume by themselves after a restart.
 #ifndef RTC_DS3231
 #define RTC_DS3231 0
 #endif
 #define RTC_SDA_PIN SDA
 #define RTC_SCL_PIN SCL
-
-// ── Optional link encryption ───────────────────────────────────────────────
-// 1 = require an encrypted, bonded BLE link (Android shows a pairing dialog
-// asking for BLE_PASSKEY). Adds confidentiality on top of the owner key.
-#ifndef BLE_REQUIRE_ENCRYPTION
-#define BLE_REQUIRE_ENCRYPTION 0
-#endif
-#ifndef BLE_PASSKEY
-#define BLE_PASSKEY 123456
-#endif

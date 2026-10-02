@@ -198,8 +198,8 @@ export function SystemEdit({ id }: { id: string }) {
 
       <div className="card pad flat">
         <div className="kv lg">
-          <span className="k">{t.sysEdit.bleName}</span>
-          <span className="v ltr">{saved.bleName || '—'}</span>
+          <span className="k">{t.sysEdit.address}</span>
+          <span className="v ltr">{saved.address || '—'}</span>
         </div>
         <div className="kv lg">
           <span className="k">{t.sysEdit.deviceId}</span>

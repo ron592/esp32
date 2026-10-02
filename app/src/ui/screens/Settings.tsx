@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { timeZoneName, utcOffsetMin } from '../../domain/time';
 import { PROTOCOL_VERSION } from '../../protocol/constants';
-import { isWebBluetoothAvailable } from '../../transport/WebBluetoothTransport';
+import { unsupportedReason } from '../../transport/HttpTransport';
 import { useActions } from '../actions';
 import { Chip, statusChip } from '../components';
 import { deviceView, systemName, useApp, useNow } from '../ctx';
 import { clockTime, uptimeLabel } from '../format';
 import { LANG_NAMES, LANGS, type Lang } from '../i18n';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '2.0.0';
 
 function offsetLabel(minutes: number): string {
   const sign = minutes < 0 ? '-' : '+';
@@ -24,7 +24,9 @@ export function Settings() {
   const [advanced, setAdvanced] = useState(false);
   const view = deviceView(state, currentId);
   const data = view.data;
-  const bluetooth = isWebBluetoothAvailable();
+  const reason = unsupportedReason();
+  const secure = reason === null || view.saved?.demo === true;
+  const net = state.net;
   const hasDemo = state.saved.some((d) => d.demo);
 
   // The controller clock keeps running between updates; show it advanced by the time since the last one.
@@ -78,16 +80,47 @@ export function Settings() {
           );
         })}
         <div className="kv lg">
-          <span className="k">{t.settings.bluetooth}</span>
-          <span className="v" style={{ color: bluetooth ? 'var(--ok-fg)' : 'var(--warn-fg)' }}>
-            {bluetooth ? t.settings.btSupported : t.settings.btUnsupported}
+          <span className="k">{t.settings.connection}</span>
+          <span className="v" style={{ color: secure ? 'var(--ok-fg)' : 'var(--warn-fg)' }}>
+            {secure ? t.settings.secureOk : t.settings.secureNo}
           </span>
         </div>
-        {!bluetooth && <div className="hint">{window.isSecureContext ? t.compat.body : t.compat.insecure}</div>}
+        {!secure && <div className="hint">{reason === 'insecure' ? t.compat.insecure : t.compat.body}</div>}
         <button className="btn mt" onClick={() => go({ name: 'pair' })}>
-          {t.welcome.connect}
+          {t.settings.addPhone}
         </button>
       </div>
+
+      {view.live && net && (
+        <div className="card pad flat">
+          <div className="card-title">{t.settings.network}</div>
+          <div className="kv lg">
+            <span className="k">{t.settings.wifiName}</span>
+            <span className="v ltr">{net.ssid || '—'}</span>
+          </div>
+          <div className="kv lg">
+            <span className="k">{t.settings.signal}</span>
+            <span className="v ltr num">{net.rssi ? `${net.rssi} dBm` : '—'}</span>
+          </div>
+          <div className="kv lg">
+            <span className="k">{t.settings.hostName}</span>
+            <span className="v ltr">{net.host ? `${net.host}.local` : '—'}</span>
+          </div>
+          <div className="kv lg">
+            <span className="k">{t.settings.address}</span>
+            <span className="v ltr">{net.ip || '—'}</span>
+          </div>
+          <div className="kv lg">
+            <span className="k">{t.settings.certificate}</span>
+            <span className="v">{net.exp ? t.settings.certValid(new Date(net.exp * 1000).toLocaleDateString(t.locale)) : '—'}</span>
+          </div>
+          <div className="kv lg">
+            <span className="k">{t.settings.clockSourceLabel}</span>
+            <span className="v">{t.settings.clockSource[net.ts] ?? '—'}</span>
+          </div>
+          <div className="hint">{t.settings.networkNote}</div>
+        </div>
+      )}
 
       <div className="card pad flat">
         <div className="card-title">{t.settings.language}</div>
