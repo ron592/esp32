@@ -122,6 +122,12 @@ void hardenStaConfig() {
   esp_wifi_set_config(WIFI_IF_STA, &cfg);
 }
 
+void applyTxPower() {
+#if WIFI_MAX_TX_POWER > 0
+  esp_wifi_set_max_tx_power(WIFI_MAX_TX_POWER);
+#endif
+}
+
 void connectNow() {
   attemptStartedMs_ = nowMs();
   nextAttemptMs_ = 0;
@@ -261,6 +267,7 @@ void begin(const String& host, const String& setupCode, Api* api, Controller* co
   WiFi.onEvent(onWifiEvent);
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // mains powered: answer the phone promptly
+  applyTxPower();
   esp_event_handler_register(WIFI_PROV_EVENT, ESP_EVENT_ANY_ID, onProvEvent, nullptr);
 
   if (provisioned()) {
@@ -374,6 +381,7 @@ void startSetup(uint32_t seconds) {
     return;
   }
   wifi_prov_mgr_endpoint_register("irrig-setup", setupEndpoint, nullptr);
+  applyTxPower();  // again: the access point has only just started
   setup_ = SETUP_RUNNING;
   setupUntilMs_ = t + (int64_t)seconds * 1000;
   // Printed for whoever is at the serial port (physical access). Never the home Wi-Fi password.

@@ -92,6 +92,12 @@ static const uint8_t ZONE_CLOSE_PINS[] = { ZONE_CLOSE_PIN_LIST };
 // Set BUTTON_PIN to -1 if the board has no usable button: then setup mode only
 // opens on power-up without saved Wi-Fi, and pairing only in the window after
 // power-up while the controller has no owner.
+//
+// The setup code is normally random and unique per controller. Defining
+// SETUP_CODE_FIXED (8 to 20 characters, e.g. from platformio.ini) replaces it
+// with a code of your choice. An easy code is easy to guess: anyone in Wi-Fi
+// range can then join the setup network while it is open, and anyone on the
+// home network can register a phone while the pairing window is open.
 #define BUTTON_ACTIVE_LEVEL LOW
 #define PAIRING_WINDOW_S 600
 // While the controller has no owner, the window also opens after power-up.
@@ -109,6 +115,12 @@ static const uint8_t ZONE_CLOSE_PINS[] = { ZONE_CLOSE_PIN_LIST };
 #define SETUP_LINGER_S 600
 // Reconnect back-off to the home router: 1 s, 2 s, 4 s … capped here. It never gives up.
 #define WIFI_BACKOFF_MAX_S 60
+// Transmit power limit in units of 0.25 dBm (34 = 8.5 dBm). 0 = chip default
+// (about 20 dBm). ESP32-C3 "SuperMini" boards need about 8.5 dBm: at full
+// power their antenna circuit distorts the signal and phones do not see them.
+#ifndef WIFI_MAX_TX_POWER
+#define WIFI_MAX_TX_POWER 0
+#endif
 // Network time (SNTP) is used when the router has internet; never required.
 #define NTP_SERVER_1 "pool.ntp.org"
 #define NTP_SERVER_2 "time.google.com"

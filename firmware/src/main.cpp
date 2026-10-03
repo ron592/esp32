@@ -31,6 +31,11 @@ static Api api(controller);
  * label). No two controllers share it, and there is no default.
  */
 static String setupCode() {
+#ifdef SETUP_CODE_FIXED
+  // Chosen at build time (see config.h). WPA2 needs at least 8 characters.
+  static_assert(sizeof(SETUP_CODE_FIXED) - 1 >= 8 && sizeof(SETUP_CODE_FIXED) - 1 <= 20, "SETUP_CODE_FIXED: 8 to 20 characters");
+  return String(SETUP_CODE_FIXED);
+#endif
   Preferences ident;
   ident.begin("ident", false);
   String code = ident.getString("code", "");
