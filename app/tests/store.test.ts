@@ -385,6 +385,25 @@ describe('schedules and settings through the store', () => {
     expect(store.getState().live!.config.zoneNames[1]).toBe('עצי פרי');
   });
 
+  it('changes the valve pulse length on the controller and shows what it stored', async () => {
+    const { store } = await pairedRig({ valvePulseMs: 20 });
+    expect(store.getState().live!.config.valvePulseMs).toBe(20);
+    await store.setValvePulse(80);
+    expect(store.getState().live!.config.valvePulseMs).toBe(80);
+    await store.setValvePulse(0);
+    expect(store.getState().live!.config.valvePulseMs).toBe(0);
+    await store.startZone(0, 60);
+    await expect(store.setValvePulse(40)).rejects.toMatchObject({ code: 'BUSY' });
+    expect(store.getState().live!.config.valvePulseMs).toBe(0);
+  });
+
+  it('notices a valve pulse length changed by another phone', async () => {
+    const { store, sim } = await pairedRig({ valvePulseMs: 20 });
+    sim.seed({ pulseMs: 100, rev: [0, 0, 1] });
+    await advance(POLL_MS + 100);
+    expect(store.getState().live!.config.valvePulseMs).toBe(100);
+  });
+
   it('stores automation rules on the controller', async () => {
     const { store } = await pairedRig();
     await store.saveAuto({ zone: 0, enabled: true, sensor: 0, startBelow: 25, stopAbove: 50, maxRunS: 600, minIntervalS: 3600 });

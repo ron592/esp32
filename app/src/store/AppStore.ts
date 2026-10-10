@@ -678,6 +678,11 @@ export class AppStore {
     await this.reloadConfig();
   }
 
+  async setValvePulse(ms: number): Promise<void> {
+    await this.withSession((api) => api.setValvePulse(ms));
+    await this.reloadConfig();
+  }
+
   /** Wipes owners, schedules and settings on the controller, which then restarts. Wi-Fi settings stay. */
   async factoryReset(): Promise<void> {
     const deviceId = this.state.conn.deviceId;

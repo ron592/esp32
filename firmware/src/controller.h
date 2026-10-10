@@ -110,6 +110,12 @@ class Controller {
   uint32_t remainingS(uint8_t zone) const;
   StopReason lastStop(uint8_t zone) const { return lastStop_[zone]; }
   uint8_t activeCount() const;
+  /** The valve driver is the latching one, whose pulse length can be changed. */
+  bool valvePulseAdjustable() const { return VALVE_DRIVER_LATCHING != 0; }
+  /** Pulse length in ms; 0 = continuous (open output held while the zone waters). */
+  uint8_t valvePulseMs() const { return valvePulseMs_; }
+  /** Refused with RES_BUSY while a zone is watering. */
+  Result setValvePulseMs(long ms);
 
   // Clock
   /** From the phone: UTC time plus the local offset and its upcoming changes. */
@@ -174,8 +180,10 @@ class Controller {
   void saveOwners();
   void saveNames();
   void saveTz();
+  void saveValve();
 
   ZoneRun runs_[ZONE_COUNT] = {};
+  uint8_t valvePulseMs_ = LATCH_PULSE_MS;
   StopReason lastStop_[ZONE_COUNT] = {};
   int64_t autoLastEndMs_[ZONE_COUNT] = {};
   AutoStatus autoStatus_[ZONE_COUNT] = {};

@@ -23,7 +23,7 @@ docs/       PROTOCOL.md (local API v2), SETUP.md (setup, recovery, checklist),
 
 | What | How it was verified |
 | --- | --- |
-| App logic: registration, sessions, pending commands, timeouts, lost answers, unreachable controller, router outage, controller restart, session expiry, no replay | **Simulated**: unit tests (`npm test`, 108 tests) of the real app stack against the virtual controller in `app/src/sim/` |
+| App logic: registration, sessions, pending commands, timeouts, lost answers, unreachable controller, router outage, controller restart, session expiry, no replay | **Simulated**: unit tests (`npm test`, 118 tests) of the real app stack against the virtual controller in `app/src/sim/` |
 | Controller rules: run limits, OFF at start-up, schedules, clock loss, automation, duplicates, authorization, challenges, lockouts, claim codes | **Simulated**: tests against the virtual controller, which mirrors the firmware |
 | Wi-Fi setup client (Security 1, scan, credentials, status, custom step) | **Simulated**: tests against `SimProvisioner`, written from the ESP-IDF sources; protobuf field numbers checked against the descriptors compiled into the ESP32 SDK libraries; crypto against RFC 7748 / NIST vectors |
 | Browser transport (fetch, bearer token, polling, re-authentication) | **Simulated**: headless desktop Chrome against a local HTTP server wrapping the virtual controller (`npm run e2e:wifi`) |

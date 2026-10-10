@@ -88,26 +88,28 @@ export function Systems() {
             <hr className="rule" />
             <div className="row">
               {view.status === 'connected' || view.status === 'connecting' || view.status === 'reconnecting' ? (
-                <button className="small-btn solid fill" style={{ height: 48 }} onClick={open}>
+                <button className="small-btn solid fill" onClick={open}>
                   {t.systems.open}
                 </button>
               ) : (
-                <button className="small-btn solid fill" style={{ height: 48 }} onClick={() => void actions.connect(saved.deviceId)}>
-                  {t.common.connect}
-                </button>
+                <>
+                  <button className="small-btn solid fill" onClick={() => void actions.connect(saved.deviceId)}>
+                    {t.common.connect}
+                  </button>
+                  {data && (
+                    <button className="small-btn" onClick={open}>
+                      {t.systems.open}
+                    </button>
+                  )}
+                </>
               )}
-              <button className="small-btn" style={{ height: 48 }} onClick={() => go({ name: 'sysedit', id: saved.deviceId })}>
+              <button className="small-btn" onClick={() => go({ name: 'sysedit', id: saved.deviceId })}>
                 {t.common.edit}
               </button>
-              <button className="small-btn red" style={{ height: 48 }} onClick={() => void forget(saved.deviceId, name)}>
+              <button className="small-btn quiet" onClick={() => void forget(saved.deviceId, name)}>
                 {t.common.remove}
               </button>
             </div>
-            {view.status !== 'connected' && data && (
-              <button className="btn ghost" style={{ height: 40, marginTop: 6 }} onClick={open}>
-                {t.systems.open}
-              </button>
-            )}
           </div>
         );
       })}
@@ -172,7 +174,7 @@ export function SystemEdit({ id }: { id: string }) {
   return (
     <div className="screen">
       <SubHead title={t.sysEdit.title} />
-      <div className="card pad flat">
+      <div className="card">
         <label className="field-label">{t.sysEdit.name}</label>
         <input className="input" value={name} maxLength={40} placeholder={t.pair.namePh} onChange={(e) => setName(e.target.value)} />
         <label className="field-label gap">{t.sysEdit.location}</label>
@@ -180,7 +182,7 @@ export function SystemEdit({ id }: { id: string }) {
       </div>
 
       {zones.length > 0 && (
-        <div className="card pad flat">
+        <div className="card">
           <div className="field-label">{t.sysEdit.zoneNames}</div>
           {zones.map((zone, i) => (
             <input
@@ -196,7 +198,7 @@ export function SystemEdit({ id }: { id: string }) {
         </div>
       )}
 
-      <div className="card pad flat">
+      <div className="card">
         <div className="kv lg">
           <span className="k">{t.sysEdit.address}</span>
           <span className="v ltr">{saved.address || '—'}</span>

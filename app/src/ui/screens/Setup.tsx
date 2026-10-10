@@ -212,7 +212,7 @@ export function Setup({ demo }: { demo?: boolean }) {
         <>
           <h2>{t.setup.title}</h2>
           <p className="lead">{t.setup.introBody}</p>
-          <div className="card flat">
+          <div className="card">
             <label className="field-label" htmlFor="setup-pop">
               {t.setup.code}
             </label>
@@ -233,9 +233,9 @@ export function Setup({ demo }: { demo?: boolean }) {
           </div>
           <Notice tone="info">{t.setup.androidTip}</Notice>
           {!demo && (
-            <div className="card pad flat mt">
+            <div className="card mt">
               <div className="card-title">{t.setup.addPhoneTitle}</div>
-              <div className="plain-text" style={{ fontSize: 14 }}>
+              <div className="plain-text sm">
                 {t.setup.addPhoneBody}
               </div>
               <a className="btn mt" href="/ca.crt" download>
@@ -261,8 +261,8 @@ export function Setup({ demo }: { demo?: boolean }) {
           {networks?.map((n) => {
             const ok = isSupportedAuth(n.auth);
             return (
-              <button key={n.ssid} className="list-btn" disabled={!ok} onClick={() => pick(n)} style={ok ? undefined : { opacity: 0.55 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
+              <button key={n.ssid} className="list-btn" disabled={!ok} onClick={() => pick(n)}>
+                <div className="fill">
                   <div className="t1">
                     <bdi>{n.ssid}</bdi>
                   </div>
@@ -274,7 +274,7 @@ export function Setup({ demo }: { demo?: boolean }) {
           })}
           {networks && (
             <button className="list-btn" onClick={() => pick(null)}>
-              <div style={{ flex: 1 }}>
+              <div className="fill">
                 <div className="t1">{t.setup.hidden}</div>
               </div>
               <span className="chev">‹</span>
@@ -288,7 +288,7 @@ export function Setup({ demo }: { demo?: boolean }) {
           <h2>{step === 'joining' ? t.setup.joiningTitle : t.setup.passwordTitle(ssid || '…')}</h2>
           <p className="lead">{step === 'joining' ? t.setup.joiningBody : t.setup.passwordBody}</p>
           {step === 'password' && (
-            <div className="card flat">
+            <div className="card">
               {hidden && (
                 <>
                   <label className="field-label" htmlFor="setup-ssid">
@@ -300,7 +300,7 @@ export function Setup({ demo }: { demo?: boolean }) {
               <label className={`field-label ${hidden ? 'gap' : ''}`} htmlFor="setup-pass">
                 {t.setup.password}
               </label>
-              <div className="row" style={{ gap: 8 }}>
+              <div className="row">
                 <input
                   id="setup-pass"
                   className="input ltr fill"
@@ -332,9 +332,9 @@ export function Setup({ demo }: { demo?: boolean }) {
         <>
           <h2>{t.setup.joinedTitle}</h2>
           <p className="lead">{t.setup.joinedBody(ssid)}</p>
-          <div className="card pad flat">
+          <div className="card">
             <div className="card-title">{t.setup.certTitle}</div>
-            <div className="plain-text" style={{ fontSize: 14 }}>
+            <div className="plain-text sm">
               {t.setup.certBody}
             </div>
             {!demo && (
@@ -343,21 +343,21 @@ export function Setup({ demo }: { demo?: boolean }) {
               </a>
             )}
             <div className="hint">{t.setup.certFingerprint}</div>
-            <div className="hint ltr" style={{ fontFamily: 'monospace', wordBreak: 'break-all' }}>
+            <div className="hint mono ltr">
               {fingerprint(result.ca)}
             </div>
             <div className="hint">{isIos ? t.setup.certIos : t.setup.certAndroid}</div>
             <div className="hint">{isIos ? t.setup.certAndroid : t.setup.certIos}</div>
           </div>
-          <div className="card pad flat">
+          <div className="card">
             <div className="card-title">{t.setup.backTitle}</div>
-            <div className="plain-text" style={{ fontSize: 14 }}>
+            <div className="plain-text sm">
               {t.setup.backBody(ssid)}
             </div>
           </div>
-          <div className="card pad flat">
+          <div className="card">
             <div className="card-title">{t.setup.openTitle}</div>
-            <div className="plain-text" style={{ fontSize: 14 }}>
+            <div className="plain-text sm">
               {t.setup.openBody}
             </div>
             {demo ? (
@@ -381,7 +381,7 @@ export function Setup({ demo }: { demo?: boolean }) {
       )}
 
       {info && step !== 'joined' && step !== 'closed' && (
-        <div className="hint" style={{ marginTop: 10 }}>
+        <div className="hint">
           <bdi>
             {info.host} · {info.fw}
           </bdi>

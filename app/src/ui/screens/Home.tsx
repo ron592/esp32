@@ -25,7 +25,7 @@ export function Welcome() {
   const other: Lang = lang === 'he' ? 'en' : 'he';
   return (
     <div className="screen flow welcome">
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      <div className="top">
         <button className="text-btn" onClick={() => setLang(other)}>
           {LANG_NAMES[other]}
         </button>
@@ -42,9 +42,7 @@ export function Welcome() {
       <button className="btn ghost mt-s" onClick={() => go({ name: 'pair', demo: true })}>
         {t.welcome.demo}
       </button>
-      <p className="hint" style={{ marginTop: 14 }}>
-        {t.welcome.setupHint}
-      </p>
+      <p className="hint">{t.welcome.setupHint}</p>
       <div className="grow" />
       <p className="foot-note">{t.welcome.foot}</p>
     </div>
@@ -74,31 +72,7 @@ export function Home() {
         <h1>{t.home.title}</h1>
       </div>
 
-      <div className="tiles">
-        <div className="tile">
-          <div className="lab">
-            <span className="dot ok" />
-            {t.home.tileConnected}
-          </div>
-          <div className="val num">{state.conn.status === 'connected' ? 1 : 0}</div>
-        </div>
-        <div className="tile">
-          <div className="lab">
-            <span className="dot" />
-            {t.home.tileSaved}
-          </div>
-          <div className="val num">{state.saved.length}</div>
-        </div>
-        <div className="tile">
-          <div className="lab">
-            <span className="dot pri" />
-            {t.home.tileOpen}
-          </div>
-          <div className="val num">{view.live ? active.length : '—'}</div>
-        </div>
-      </div>
-
-      <div className="stack mt">
+      <div className="stack">
         {state.conn.error && view.status === 'saved' && <Notice tone="err">{t.connError[state.conn.error]}</Notice>}
         {view.status === 'saved' && currentId && (
           <Notice title={t.home.warnOfflineTitle(name)} cta={t.common.connect} onCta={() => void actions.connect(currentId)}>
@@ -125,97 +99,89 @@ export function Home() {
             {t.home.warnAutoBody}
           </Notice>
         ))}
-      </div>
 
-      {view.live && data && active.length > 0 && (
-        <div className="card pad mt">
-          <div className="card-title">{t.home.wateringNow}</div>
-          {active.map(({ z, i }) => {
-            const pending = state.pendingZones[i] === 'stop' || state.stopAllPending;
-            const left = remainingNow(data, i, now);
-            return (
-              <div className="active-row" key={i}>
-                <span className="dot lg pri" />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="t1">{zoneName(data, i, t)}</div>
-                  <div className="t2">
-                    {sourceLabel(z.source, t)} · {left > 0 ? t.zone.left(countdown(left)) : t.zone.awaitingUpdate}
+        {view.live && data && active.length > 0 && (
+          <div className="card">
+            <div className="card-title">{t.home.wateringNow}</div>
+            {active.map(({ z, i }) => {
+              const pending = state.pendingZones[i] === 'stop' || state.stopAllPending;
+              const left = remainingNow(data, i, now);
+              return (
+                <div className="active-row" key={i}>
+                  <span className="dot lg pri" />
+                  <div className="fill">
+                    <div className="t1">{zoneName(data, i, t)}</div>
+                    <div className="t2">
+                      {sourceLabel(z.source, t)} · {left > 0 ? t.zone.left(countdown(left)) : t.zone.awaitingUpdate}
+                    </div>
                   </div>
+                  <button className="small-btn" disabled={pending} onClick={() => void actions.stopZone(i, zoneName(data, i, t))}>
+                    {pending ? t.home.stopping : t.home.stop}
+                  </button>
                 </div>
-                <button className="small-btn" disabled={pending} onClick={() => void actions.stopZone(i, zoneName(data, i, t))}>
-                  {pending ? t.home.stopping : t.home.stop}
-                </button>
+              );
+            })}
+            <button className="btn stop-all mt" disabled={state.stopAllPending} onClick={() => void actions.stopAll()}>
+              {state.stopAllPending ? <span className="spinner lg" /> : <span className="sq" />}
+              {state.stopAllPending ? t.home.stoppingAll : t.home.stopAll}
+            </button>
+          </div>
+        )}
+
+        {state.saved.map((saved) => {
+          const v = deviceView(state, saved.deviceId);
+          const chip = statusChip(v, t);
+          const on = v.live && v.data ? v.data.state.zones.map((z, i) => (z.on ? zoneName(v.data, i, t) : '')).filter(Boolean) : [];
+          return (
+            <button
+              className="list-btn"
+              key={saved.deviceId}
+              onClick={() => {
+                setCurrentId(saved.deviceId);
+                go({ name: 'system', id: saved.deviceId });
+              }}
+            >
+              <div className="fill">
+                <div className="t1">{systemName(saved, t)}</div>
+                <div className="t2">
+                  <span className={`dot ${chip.tone === 'idle' ? '' : chip.tone}`} />
+                  <span>{chip.label}</span>
+                  <span>· {!v.live ? t.common.unknown : on.length ? t.systems.wateringNames(joinList(on, t)) : t.systems.allClosed}</span>
+                  {saved.demo && <span>· {t.common.demo}</span>}
+                </div>
               </div>
-            );
-          })}
-          <button className="btn stop-all mt" disabled={state.stopAllPending} onClick={() => void actions.stopAll()}>
-            {state.stopAllPending ? <span className="spinner lg" /> : <span className="sq" />}
-            {state.stopAllPending ? t.home.stoppingAll : t.home.stopAll}
+              <span className="chev">‹</span>
+            </button>
+          );
+        })}
+
+        <div className="card">
+          <div className="card-title">{t.home.nextTitle}</div>
+          {!view.live ? (
+            <div className="plain-text">{t.home.nextUnknown}</div>
+          ) : clockFault ? (
+            <div className="plain-text">{t.home.nextSuspended}</div>
+          ) : next && nextSchedule ? (
+            <div className="next">
+              <div className="time ltr num">{hhmm(nextSchedule.hour, nextSchedule.minute)}</div>
+              <div className="fill">
+                <div className="t1">{nextSchedule.name}</div>
+                <div className="t2">
+                  {whenLabel(new Date(next.atMs), today, t)} · {zoneName(data, nextSchedule.zone, t)} ·{' '}
+                  {t.durationMin(Math.round(nextSchedule.durationS / 60))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="plain-text">{t.home.nextNone}</div>
+          )}
+          <button className="btn mt" onClick={() => (view.live ? go({ name: 'schedule' }) : tab({ name: 'schedules' }))}>
+            {t.home.addSchedule}
           </button>
         </div>
-      )}
 
-      <div className="card pad mt">
-        <div className="card-title">{t.home.nextTitle}</div>
-        {!view.live ? (
-          <div className="plain-text">{t.home.nextUnknown}</div>
-        ) : clockFault ? (
-          <div className="plain-text">{t.home.nextSuspended}</div>
-        ) : next && nextSchedule ? (
-          <div className="next">
-            <div className="time ltr num">{hhmm(nextSchedule.hour, nextSchedule.minute)}</div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="t1">{nextSchedule.name}</div>
-              <div className="t2">
-                {whenLabel(new Date(next.atMs), today, t)} · {zoneName(data, nextSchedule.zone, t)} ·{' '}
-                {t.durationMin(Math.round(nextSchedule.durationS / 60))}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="plain-text">{t.home.nextNone}</div>
-        )}
-        <button className="btn mt" style={{ borderRadius: 15 }} onClick={() => (view.live ? go({ name: 'schedule' }) : tab({ name: 'schedules' }))}>
-          {t.home.addSchedule}
-        </button>
-      </div>
-
-      <div className="mt">
         <SensorsCard view={view} now={now} />
       </div>
-
-      <div className="section-head">
-        <span>{t.home.systems}</span>
-        <button className="text-btn" onClick={() => tab({ name: 'systems' })}>
-          {t.home.allSystems}
-        </button>
-      </div>
-      {state.saved.map((saved) => {
-        const v = deviceView(state, saved.deviceId);
-        const chip = statusChip(v, t);
-        const on = v.live && v.data ? v.data.state.zones.map((z, i) => (z.on ? zoneName(v.data, i, t) : '')).filter(Boolean) : [];
-        return (
-          <button
-            className="list-btn"
-            key={saved.deviceId}
-            onClick={() => {
-              setCurrentId(saved.deviceId);
-              go({ name: 'system', id: saved.deviceId });
-            }}
-          >
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="t1">{systemName(saved, t)}</div>
-              <div className="t2">
-                <span className={`dot ${chip.tone === 'idle' ? '' : chip.tone}`} />
-                <span>{chip.label}</span>
-                <span>· {!v.live ? t.common.unknown : on.length ? t.systems.wateringNames(joinList(on, t)) : t.systems.allClosed}</span>
-                {saved.demo && <span>· {t.common.demo}</span>}
-              </div>
-            </div>
-            <span className="chev">‹</span>
-          </button>
-        );
-      })}
     </div>
   );
 }

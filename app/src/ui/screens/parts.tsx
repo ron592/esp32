@@ -36,7 +36,7 @@ export function SensorsCard({ view, now }: { view: DeviceView; now: number }) {
   if (!data || data.config.sensors.length === 0) return null;
   const elapsedS = Math.max(0, now - data.state.receivedAt) / 1000;
   return (
-    <div className="card pad">
+    <div className="card">
       <div className="card-title">{t.home.sensors}</div>
       {data.config.sensors.map((def, i) => {
         const reading = data.state.sensors[i];
@@ -46,13 +46,13 @@ export function SensorsCard({ view, now }: { view: DeviceView; now: number }) {
         const never = reading.status === SensorStatus.Invalid && reading.value === 0 && !view.live;
         return (
           <div className="sensor-row" key={i}>
-            <div className="fill" style={{ flex: 1, minWidth: 0 }}>
+            <div className="fill">
               <div className="t1">{name}</div>
               <div className="t2">
                 {view.live ? agoLabel(reading.ageS + elapsedS, t) : t.ago.at(clockTime(data.state.receivedAt))}
               </div>
               {!ok && (
-                <div style={{ marginTop: 6 }}>
+                <div className="mt-s">
                   {!view.live ? (
                     <Chip>{t.sensor.notCurrent}</Chip>
                   ) : reading.status === SensorStatus.Invalid ? (
@@ -90,7 +90,7 @@ export function DurationSheet(props: { zone: string; maxMinutes: number; onStart
     <Sheet title={t.duration.title(zone)} onClose={onClose}>
       <div className="tint-box">
         <div className="field-label">{t.duration.quick}</div>
-        <div className="chips" style={{ marginBottom: 14 }}>
+        <div className="chips">
           {quick.map((m) => (
             <button key={m} className={`pick ${m === minutes ? 'on' : ''}`} onClick={() => setMinutes(m)}>
               {t.durationMin(m)}
@@ -99,9 +99,7 @@ export function DurationSheet(props: { zone: string; maxMinutes: number; onStart
         </div>
         <Stepper value={minutes} min={1} max={maxMinutes} step={1} unit={t.common.minutes} onChange={setMinutes} />
       </div>
-      <div className="hint" style={{ padding: '0 4px' }}>
-        {t.duration.note}
-      </div>
+      <div className="hint">{t.duration.note}</div>
       <button className="btn primary mt" onClick={() => onStart(minutes)}>
         <span className="ring" />
         {t.duration.start(minutes)}

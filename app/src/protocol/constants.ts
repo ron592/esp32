@@ -10,6 +10,15 @@ export const MAX_MESSAGE_SIZE = 4096;
 export const KEY_BYTES = 32;
 export const NONCE_BYTES = 16;
 
+/**
+ * Valve pulse lengths accepted by `valve.pulse`, in milliseconds.
+ * 0 = continuous: the open output stays active while the zone waters.
+ */
+export const VALVE_PULSE_CONTINUOUS = 0;
+export const VALVE_PULSE_MIN_MS = 20;
+export const VALVE_PULSE_MAX_MS = 100;
+export const VALVE_PULSE_STEP_MS = 10;
+
 /** Error codes returned by the controller in `{ ok: false, e }`. */
 export type DeviceErrorCode =
   | 'BAD_REQUEST'

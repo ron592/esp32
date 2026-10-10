@@ -275,9 +275,7 @@ function DemoPanel({ demo, onClose, onSetup }: { demo: DemoConnector; onClose: (
   };
   return (
     <Sheet title={t.demo.title} onClose={onClose}>
-      <div className="hint" style={{ padding: '0 4px 8px', marginTop: 0 }}>
-        {t.demo.body}
-      </div>
+      <div className="hint">{t.demo.body}</div>
       <button className="item" onClick={armed(() => demo.routerOutage())}>
         {t.demo.dropLink}
       </button>

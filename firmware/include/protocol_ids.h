@@ -13,6 +13,13 @@
 #define MAX_OWNERS 4
 #define MAX_NAME_BYTES 40
 
+// Valve pulse length of the latching driver, set with `valve.pulse`:
+// 0 = continuous (the open output stays active while the zone waters),
+// otherwise MIN…MAX milliseconds in steps of STEP.
+#define VALVE_PULSE_MIN_MS 20
+#define VALVE_PULSE_MAX_MS 100
+#define VALVE_PULSE_STEP_MS 10
+
 // Local host name "irrig-a1b2c3" (.local via mDNS) and setup SSID "Irrig-Setup-A1B2C3".
 #define HOSTNAME_PREFIX "irrig-"
 #define SETUP_SSID_PREFIX "Irrig-Setup-"

@@ -107,6 +107,7 @@ try {
 
   await navTab(3);
   await see('שעון הבקר');
+  await see('משך הפולס לפתיחה ולסגירה');
   await shot('settings');
 
   // Router restart: the controller is unreachable for a while, then its real state is read

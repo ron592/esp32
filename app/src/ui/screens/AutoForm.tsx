@@ -52,18 +52,14 @@ export function AutoForm({ zone }: { zone: number }) {
       <SubHead title={t.auto.title} sub={zoneName(data, zone, t)} />
 
       {view.live && status === AutoStatus.SensorFault && (
-        <div style={{ marginBottom: 12 }}>
-          <Notice tone="err" title={t.auto.status[AutoStatus.SensorFault]}>
-            {t.home.warnAutoBody}
-          </Notice>
-        </div>
+        <Notice tone="err" title={t.auto.status[AutoStatus.SensorFault]}>
+          {t.home.warnAutoBody}
+        </Notice>
       )}
 
-      <div className="card pad flat">
+      <div className="card">
         <div className="row">
-          <span className="fill" style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-2)' }}>
-            {t.auto.enable}
-          </span>
+          <span className="fill label">{t.auto.enable}</span>
           <Switch on={form.enabled} label={t.auto.enable} onChange={() => patch({ enabled: !form.enabled })} />
         </div>
         {view.live && (
@@ -73,12 +69,12 @@ export function AutoForm({ zone }: { zone: number }) {
         )}
       </div>
 
-      <div className="card pad flat">
+      <div className="card">
         <div className="field-label">{t.auto.sensor}</div>
         {data.config.sensors.map((def, i) => (
           <button key={i} className={`opt ${form.sensor === i ? 'on' : ''}`} onClick={() => patch({ sensor: i })}>
             <span className="radio" />
-            <span style={{ flex: 1 }}>{def.name.trim() || (def.zone >= 0 ? t.sensor.linked(zoneName(data, def.zone, t)) : t.sensorSoil)}</span>
+            <span className="fill">{def.name.trim() || (def.zone >= 0 ? t.sensor.linked(zoneName(data, def.zone, t)) : t.sensorSoil)}</span>
           </button>
         ))}
         <hr className="rule" />
@@ -96,7 +92,7 @@ export function AutoForm({ zone }: { zone: number }) {
         </div>
       </div>
 
-      <div className="card pad flat">
+      <div className="card">
         <div className="field-label">{t.auto.startBelow}</div>
         <div className="tint-box">
           <Stepper value={form.startBelow} min={0} max={95} step={5} unit="%" onChange={(v) => patch({ startBelow: v })} />
@@ -109,7 +105,7 @@ export function AutoForm({ zone }: { zone: number }) {
         <div className="hint">{t.auto.hysteresis}</div>
       </div>
 
-      <div className="card pad flat">
+      <div className="card">
         <div className="field-label">{t.auto.maxRun}</div>
         <div className="tint-box">
           <Stepper

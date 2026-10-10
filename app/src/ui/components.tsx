@@ -158,8 +158,8 @@ export function NavBar() {
         t.nav.settings,
         <>
           <path d="M4 8h16M4 16h16" />
-          <circle cx="9" cy="8" r="2.4" fill="#fff" />
-          <circle cx="15" cy="16" r="2.4" fill="#fff" />
+          <circle className="knob" cx="9" cy="8" r="2.4" />
+          <circle className="knob" cx="15" cy="16" r="2.4" />
         </>,
       )}
     </nav>

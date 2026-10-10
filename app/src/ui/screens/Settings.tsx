@@ -1,14 +1,26 @@
 import { useState } from 'react';
+import { ControllerError } from '../../device/ControllerClient';
 import { timeZoneName, utcOffsetMin } from '../../domain/time';
-import { PROTOCOL_VERSION } from '../../protocol/constants';
+import {
+  PROTOCOL_VERSION,
+  VALVE_PULSE_CONTINUOUS,
+  VALVE_PULSE_MAX_MS,
+  VALVE_PULSE_MIN_MS,
+  VALVE_PULSE_STEP_MS,
+} from '../../protocol/constants';
 import { unsupportedReason } from '../../transport/HttpTransport';
 import { useActions } from '../actions';
 import { Chip, statusChip } from '../components';
-import { deviceView, systemName, useApp, useNow } from '../ctx';
+import { deviceView, errorText, systemName, useApp, useNow } from '../ctx';
 import { clockTime, uptimeLabel } from '../format';
 import { LANG_NAMES, LANGS, type Lang } from '../i18n';
 
 export const APP_VERSION = '2.0.0';
+
+/** 20, 30 … 100 ms, then continuous. */
+const PULSE_OPTIONS: number[] = [];
+for (let ms = VALVE_PULSE_MIN_MS; ms <= VALVE_PULSE_MAX_MS; ms += VALVE_PULSE_STEP_MS) PULSE_OPTIONS.push(ms);
+PULSE_OPTIONS.push(VALVE_PULSE_CONTINUOUS);
 
 function offsetLabel(minutes: number): string {
   const sign = minutes < 0 ? '-' : '+';
@@ -18,16 +30,34 @@ function offsetLabel(minutes: number): string {
 }
 
 export function Settings() {
-  const { state, t, go, lang, setLang, toast, currentId, openDemoPanel } = useApp();
+  const { state, t, go, lang, setLang, toast, currentId, openDemoPanel, store } = useApp();
   const actions = useActions();
   const now = useNow();
   const [advanced, setAdvanced] = useState(false);
+  const [savingPulse, setSavingPulse] = useState(false);
   const view = deviceView(state, currentId);
   const data = view.data;
   const reason = unsupportedReason();
   const secure = reason === null || view.saved?.demo === true;
   const net = state.net;
   const hasDemo = state.saved.some((d) => d.demo);
+
+  // Only hardware with an open and a close output per valve has this setting
+  // (snapshots saved by an older app version do not carry the field).
+  const pulse = data?.config.valvePulseMs ?? null;
+  const watering = data?.state.zones.some((z) => z.on) ?? false;
+  const setPulse = async (ms: number): Promise<void> => {
+    if (ms === pulse || savingPulse) return;
+    setSavingPulse(true);
+    try {
+      await store.setValvePulse(ms);
+      toast('success', ms === VALVE_PULSE_CONTINUOUS ? t.settings.valveSavedHold : t.settings.valveSaved(ms), 2400);
+    } catch (err) {
+      toast('error', err instanceof ControllerError && err.code === 'BUSY' ? t.settings.valveBusy : errorText(err, t), 4200);
+    } finally {
+      setSavingPulse(false);
+    }
+  };
 
   // The controller clock keeps running between updates; show it advanced by the time since the last one.
   const clockMs = view.live && data?.state.clockMs != null ? data.state.clockMs + (now - data.state.receivedAt) : null;
@@ -38,12 +68,10 @@ export function Settings() {
         <h1>{t.settings.title}</h1>
       </div>
 
-      <div className="card pad flat">
+      <div className="card">
         <div className="card-title">{t.settings.clock}</div>
         <div className="row">
-          <span className="fill" style={{ fontSize: 15, color: 'var(--ink-2)' }}>
-            {t.settings.controllerClock}
-          </span>
+          <span className="fill label">{t.settings.controllerClock}</span>
           {!view.live ? (
             <Chip>{t.settings.clockUnknown}</Chip>
           ) : clockMs !== null ? (
@@ -65,14 +93,43 @@ export function Settings() {
         <div className="hint">{t.settings.clockNote}</div>
       </div>
 
-      <div className="card pad flat">
+      {pulse !== null && (
+        <div className="card">
+          <div className="card-title">{t.settings.valveTitle}</div>
+          <div className="plain-text sm">{t.settings.valveLabel}</div>
+          <div className="chips mt">
+            {PULSE_OPTIONS.map((ms) => (
+              <button
+                key={ms}
+                className={`pick ${pulse === ms ? 'on' : ''}`}
+                aria-pressed={pulse === ms}
+                disabled={!view.live || watering || savingPulse}
+                onClick={() => void setPulse(ms)}
+              >
+                {ms === VALVE_PULSE_CONTINUOUS ? t.settings.valveContinuous : <span className="ltr num">{ms}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="hint">
+            {!view.live
+              ? t.settings.valveOffline
+              : watering
+                ? t.settings.valveBusy
+                : pulse === VALVE_PULSE_CONTINUOUS
+                  ? t.settings.valveNoteHold(VALVE_PULSE_MAX_MS)
+                  : t.settings.valveNote(pulse)}
+          </div>
+        </div>
+      )}
+
+      <div className="card">
         <div className="card-title">{t.nav.systems}</div>
         {state.saved.map((saved) => {
           const chip = statusChip(deviceView(state, saved.deviceId), t);
           return (
             <div className="kv lg" key={saved.deviceId}>
               <span className="k">{systemName(saved, t)}</span>
-              <span className="v row" style={{ gap: 6 }}>
+              <span className="v row">
                 <span className={`dot ${chip.tone === 'idle' ? '' : chip.tone}`} />
                 {chip.label}
               </span>
@@ -81,7 +138,7 @@ export function Settings() {
         })}
         <div className="kv lg">
           <span className="k">{t.settings.connection}</span>
-          <span className="v" style={{ color: secure ? 'var(--ok-fg)' : 'var(--warn-fg)' }}>
+          <span className={`v ${secure ? 'good' : 'caution'}`}>
             {secure ? t.settings.secureOk : t.settings.secureNo}
           </span>
         </div>
@@ -92,7 +149,7 @@ export function Settings() {
       </div>
 
       {view.live && net && (
-        <div className="card pad flat">
+        <div className="card">
           <div className="card-title">{t.settings.network}</div>
           <div className="kv lg">
             <span className="k">{t.settings.wifiName}</span>
@@ -122,7 +179,7 @@ export function Settings() {
         </div>
       )}
 
-      <div className="card pad flat">
+      <div className="card">
         <div className="card-title">{t.settings.language}</div>
         <div className="chips">
           {(Object.keys(LANGS) as Lang[]).map((code) => (
@@ -140,11 +197,9 @@ export function Settings() {
         </div>
       </div>
 
-      <div className="card pad flat">
+      <div className="card">
         <div className="card-title">{t.settings.demoTitle}</div>
-        <div className="plain-text" style={{ fontSize: 14 }}>
-          {t.settings.demoBody}
-        </div>
+        <div className="plain-text sm">{t.settings.demoBody}</div>
         {hasDemo ? (
           <button className="btn mt" onClick={openDemoPanel}>
             {t.settings.demoOpen}
@@ -156,16 +211,10 @@ export function Settings() {
         )}
       </div>
 
-      <div className="card pad flat">
-        <button
-          className="row"
-          style={{ width: '100%', minHeight: 44, border: 0, background: 'transparent', padding: 0, textAlign: 'start' }}
-          onClick={() => setAdvanced(!advanced)}
-        >
-          <span className="fill" style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-2)' }}>
-            {t.settings.advanced}
-          </span>
-          <span style={{ fontSize: 14, color: 'var(--ink-3)' }}>{advanced ? t.settings.shut : t.settings.open}</span>
+      <div className="card">
+        <button className="disclosure" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
+          <span>{t.settings.advanced}</span>
+          <span>{advanced ? t.settings.shut : t.settings.open}</span>
         </button>
         {advanced && (
           <>
@@ -208,9 +257,7 @@ export function Settings() {
         )}
       </div>
 
-      <div className="note sm" style={{ paddingTop: 16 }}>
-        {t.settings.about}
-      </div>
+      <div className="note">{t.settings.about}</div>
     </div>
   );
 }

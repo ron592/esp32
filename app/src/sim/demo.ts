@@ -97,6 +97,7 @@ export function createDemoConnector(): DemoConnector {
       maxConcurrent: 1,
       maxSchedules: 8,
       maxRunS: 3600,
+      valvePulseMs: 60,
       sensors: [
         { name: '', zone: 0 },
         { name: '', zone: 2 },

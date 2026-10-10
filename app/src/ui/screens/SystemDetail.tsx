@@ -38,6 +38,7 @@ export function SystemDetail({ id }: { id: string }) {
   };
 
   const soilSensors = data?.config.sensors.length ?? 0;
+  const anyOn = data?.state.zones.some((z) => z.on) ?? false;
 
   return (
     <div className="screen">
@@ -64,7 +65,7 @@ export function SystemDetail({ id }: { id: string }) {
       )}
 
       {live && (
-        <button className="btn stop-all mt" disabled={state.stopAllPending} onClick={() => void actions.stopAll()}>
+        <button className={`btn stop-all mt ${anyOn ? '' : 'quiet'}`} disabled={state.stopAllPending} onClick={() => void actions.stopAll()}>
           {state.stopAllPending ? <span className="spinner lg" /> : <span className="sq" />}
           {state.stopAllPending ? t.home.stoppingAll : t.home.stopAll}
         </button>
@@ -91,7 +92,7 @@ export function SystemDetail({ id }: { id: string }) {
                   <div className="zone-name">{name}</div>
                   {chip}
                 </div>
-                <button className="small-btn" style={{ height: 40, fontSize: 13, color: 'var(--ink-3)' }} disabled={!live} onClick={() => void rename(i)}>
+                <button className="small-btn quiet" disabled={!live} onClick={() => void rename(i)}>
                   {t.zone.rename}
                 </button>
               </div>
@@ -114,7 +115,7 @@ export function SystemDetail({ id }: { id: string }) {
                 <div>{nextScheduleLine(data, i, new Date(now), t)}</div>
                 {data.config.automation && soilSensors > 0 && (
                   <>
-                    <div className={live && autoStatus === AutoStatus.SensorFault ? '' : 'faint'} style={live && autoStatus === AutoStatus.SensorFault ? { color: 'var(--err)', fontWeight: 600 } : undefined}>
+                    <div className={live && autoStatus === AutoStatus.SensorFault ? 'bad' : 'faint'}>
                       {rule?.enabled ? `${t.auto.line(rule.startBelow, rule.stopAbove)}${live ? ' · ' + t.auto.status[autoStatus] : ''}` : t.auto.lineOff}
                     </div>
                     <button className="link" onClick={() => go({ name: 'auto', zone: i })}>
@@ -142,16 +143,16 @@ export function SystemDetail({ id }: { id: string }) {
         })}
       </div>
 
-      <div className="mt">
+      <div className="stack mt">
         <SensorsCard view={view} now={now} />
       </div>
 
       {data && (
         <>
-          <button className="btn mt" style={{ height: 52, borderRadius: 16 }} disabled={!live} onClick={() => go({ name: 'schedule' })}>
+          <button className="btn mt" disabled={!live} onClick={() => go({ name: 'schedule' })}>
             {t.zone.newScheduleFor}
           </button>
-          <div className="note sm">{t.zone.footer(Math.round(data.config.maxRunS / 60))}</div>
+          <div className="note">{t.zone.footer(Math.round(data.config.maxRunS / 60))}</div>
         </>
       )}
 

@@ -130,6 +130,7 @@ export class ControllerApi {
       maxSchedules: w.caps.ms,
       maxRunS: w.caps.mr,
       automation: w.caps.auto,
+      valvePulseMs: w.pulse ?? null,
     };
   }
 
@@ -180,6 +181,11 @@ export class ControllerApi {
 
   renameZone(zone: number, name: string): Promise<void> {
     return this.client.request('zone.name', { z: zone, n: name }, IDEMPOTENT_WRITE);
+  }
+
+  /** 0 = continuous, otherwise the pulse length in ms. Refused (BUSY) while a zone is watering. */
+  setValvePulse(ms: number): Promise<void> {
+    return this.client.request('valve.pulse', { ms }, IDEMPOTENT_WRITE);
   }
 
   factoryReset(): Promise<void> {

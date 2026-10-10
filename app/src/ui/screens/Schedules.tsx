@@ -93,36 +93,26 @@ export function Schedules() {
 
       {data && items.length > 0 && (
         <>
-          <div className="note" style={{ padding: '10px 4px' }}>
-            {t.sched.sorted(items.length)}
-          </div>
-          <div className="stack">
+          <div className="note">{t.sched.sorted(items.length)}</div>
+          <div className="stack mt-s">
             {items.map(({ schedule: s, at }) => (
-              <div className="card" key={s.id} style={{ opacity: s.enabled ? 1 : 0.62 }}>
-                <div className="row top">
-                  <div className="fill">
-                    <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 5 }}>
-                      <span className="sched-name">{s.name}</span>
-                      <span className="pill">{t.durationMin(Math.round(s.durationS / 60))}</span>
-                    </div>
-                    <div className="sched-sub" style={{ marginBottom: 6 }}>
-                      {zoneName(data, s.zone, t)}
-                    </div>
-                    <div className="row" style={{ alignItems: 'baseline', gap: 8, marginBottom: 5 }}>
-                      <span className="sched-time ltr num">{hhmm(s.hour, s.minute)}</span>
-                      <span className="sched-sub" style={{ fontSize: 13.5 }}>
-                        {daysLabel(s.days, t)}
-                      </span>
-                    </div>
-                    <div className="sched-sub" style={{ color: 'var(--ink-4)' }}>
-                      {!s.enabled ? t.sched.disabledNote : suspended ? t.sched.suspended : at ? t.sched.nextRun(whenLabel(at, now, t)) : ''}
-                    </div>
+              <div className={`card ${s.enabled ? '' : 'dim'}`} key={s.id}>
+                <div className="row">
+                  <div className="sched-time fill">
+                    <span className="ltr num">{hhmm(s.hour, s.minute)}</span>
                   </div>
                   <Switch on={s.enabled} disabled={!live || busyId === s.id} label={s.name} onChange={() => void toggle(s)} />
                 </div>
+                <div className="sched-name">
+                  <span>{s.name}</span>
+                  <span className="pill">{t.durationMin(Math.round(s.durationS / 60))}</span>
+                </div>
+                <div className="sched-sub">
+                  {zoneName(data, s.zone, t)} · {daysLabel(s.days, t)}
+                </div>
                 <div className="sched-foot">
-                  <span className={`state ${!s.enabled ? '' : suspended ? 'warn' : 'on'}`}>
-                    {!s.enabled ? t.sched.paused : suspended ? t.sched.suspended : t.sched.active}
+                  <span className={`state ${s.enabled && suspended ? 'warn' : ''}`}>
+                    {!s.enabled ? t.sched.paused : suspended ? t.sched.suspended : at ? t.sched.nextRun(whenLabel(at, now, t)) : ''}
                   </span>
                   <button className="small-btn" disabled={!live} onClick={() => go({ name: 'schedule', scheduleId: s.id })}>
                     {t.common.edit}
@@ -134,9 +124,7 @@ export function Schedules() {
               </div>
             ))}
           </div>
-          <div className="note sm" style={{ paddingTop: 16 }}>
-            {t.sched.footer(data.config.maxSchedules)}
-          </div>
+          <div className="note">{t.sched.footer(data.config.maxSchedules)}</div>
         </>
       )}
 
@@ -219,13 +207,13 @@ export function ScheduleForm({ scheduleId, zone }: { scheduleId?: number; zone?:
     <div className="screen">
       <SubHead title={form.id ? t.form.titleEdit : t.form.titleNew} onBack={() => void leave()} />
 
-      <div className="card pad flat">
+      <div className="card">
         <div className="card-title">{t.form.secZone}</div>
         <div className="field-label">{t.form.zone}</div>
         {data.config.zoneNames.map((_, i) => (
           <button key={i} className={`opt ${form.zone === i ? 'on' : ''}`} onClick={() => patch({ zone: i })}>
             <span className="radio" />
-            <span style={{ flex: 1 }}>{zoneName(data, i, t)}</span>
+            <span className="fill">{zoneName(data, i, t)}</span>
           </button>
         ))}
         <label className="field-label gap">{t.form.name}</label>
@@ -238,7 +226,7 @@ export function ScheduleForm({ scheduleId, zone }: { scheduleId?: number; zone?:
         {showErrors && problems.name && <div className="field-err">{t.form.errName}</div>}
       </div>
 
-      <div className="card pad flat">
+      <div className="card">
         <div className="card-title">{t.form.secDuration}</div>
         <div className="tint-box">
           <Stepper value={minutes} min={1} max={maxMinutes} step={minutes < 10 ? 1 : 5} unit={t.common.minutes} onChange={(m) => patch({ durationS: m * 60 })} />
@@ -246,7 +234,7 @@ export function ScheduleForm({ scheduleId, zone }: { scheduleId?: number; zone?:
         </div>
       </div>
 
-      <div className="card pad flat">
+      <div className="card">
         <div className="card-title">{t.form.secWhen}</div>
         <label className="field-label">{t.form.time}</label>
         <input
@@ -272,7 +260,7 @@ export function ScheduleForm({ scheduleId, zone }: { scheduleId?: number; zone?:
             </button>
           ))}
         </div>
-        <button className="btn ghost" style={{ height: 40, marginTop: 6 }} onClick={() => patch({ days: ALL_DAYS })}>
+        <button className="btn ghost" onClick={() => patch({ days: ALL_DAYS })}>
           {t.form.everyDay}
         </button>
         {showErrors && problems.days && <div className="field-err">{t.form.errDays}</div>}

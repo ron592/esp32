@@ -69,6 +69,15 @@ Set `VALVE_DRIVER_LATCHING 1`. Each zone uses two outputs: a pulse on
 (`LATCH_PULSE_MS`, default 60 ms). Typical for 9 V battery latching solenoids
 driven through an H-bridge (DRV8833, L9110S, TB6612).
 
+`LATCH_PULSE_MS` is only the value a new or reset controller starts with. The
+pulse length is a setting stored on the controller and changed from the app
+(Settings → Valve drive): 20 to 100 ms in steps of 10, or **continuous**.
+Continuous mode is for testing only: the open output stays active, supplying
+constant current, for as long as the zone waters; when the zone stops, the
+output is switched off and the close output still gets a 100 ms pulse. A
+latching solenoid's coil is not made to stay energised, so do not leave it in
+continuous mode.
+
 - The firmware never activates both outputs of a valve together.
 - At start-up it sends a close pulse to every zone.
 - **Limitation:** a latching valve stays where it is when power disappears. If

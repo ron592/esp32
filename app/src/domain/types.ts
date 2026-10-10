@@ -14,6 +14,8 @@ export interface ControllerConfig {
   maxSchedules: number;
   maxRunS: number;
   automation: boolean;
+  /** Valve pulse length in ms, 0 = continuous; null when the hardware has no such setting. */
+  valvePulseMs: number | null;
 }
 
 export interface SensorDef {

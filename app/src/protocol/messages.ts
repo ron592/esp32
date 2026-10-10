@@ -61,6 +61,8 @@ export interface WireConfig {
     /** Sensor-based automation available. */
     auto: boolean;
   };
+  /** Valve pulse length in ms (0 = continuous). Only sent by hardware with the latching valve driver. */
+  pulse?: number;
 }
 
 /** [on, remainingS, source, totalS, lastStopReason] */

@@ -59,7 +59,7 @@ A request that cannot be read at all is answered with `id: 0`, `BAD_REQUEST`.
 
 | Kind | Timeout | Retries (same `id`, same session) |
 | --- | --- | --- |
-| Reads, `time.set`, `sched.*`, `auto.put`, `zone.name` | 6 s | 1 |
+| Reads, `time.set`, `sched.*`, `auto.put`, `zone.name`, `valve.pulse` | 6 s | 1 |
 | `zone.stop`, `stop.all` | 4 s | 2 |
 | `zone.start`, `claim`, `auth`, `factory.reset` | 6 s | 0 |
 | Status poll (`state.get`) | 4 s | 0 |
@@ -111,7 +111,7 @@ answer is a complete state, so nothing can be missed between updates.
 | `PAIRING_CLOSED` | `claim` outside the pairing window |
 | `OWNERS_FULL` | All 4 owner slots are used |
 | `INVALID_ARG` | Missing, mistyped or out-of-range argument |
-| `BUSY` | Starting this zone would exceed the hardware's valve concurrency |
+| `BUSY` | Starting this zone would exceed the hardware's valve concurrency; `valve.pulse` while a zone is watering |
 | `ALREADY_ON` | The zone is already watering |
 | `CONFLICT` | The schedule overlaps another one (`m` = id of the other schedule) |
 | `FULL` | No free schedule slot |
@@ -173,12 +173,17 @@ Ends the current session (the app calls it on "Disconnect").
 {
   "zones": [{ "n": "ערוגות ורדים" }, { "n": "" }],
   "sensors": [{ "k": "soil", "u": "%", "n": "", "z": 0 }],
-  "caps": { "mc": 1, "ms": 8, "mr": 3600, "auto": true }
+  "caps": { "mc": 1, "ms": 8, "mr": 3600, "auto": true },
+  "pulse": 20
 }
 ```
 
 `caps`: `mc` max zones open at once, `ms` schedule slots, `mr` hard limit of
 one run in seconds, `auto` sensor automation available.
+
+`pulse` is only present on hardware with the latching valve driver (an open
+and a close output per valve): the pulse length in milliseconds, or 0 for
+continuous drive. See `valve.pulse`.
 
 ### `state.get`
 
@@ -254,6 +259,21 @@ Validation: `hi − lo ≥ 5`, `60 ≤ max ≤ mr`, `300 ≤ gap ≤ 604800`.
 ### `zone.name`
 
 `a`: `{ "z": 0, "n": "עצי פרי" }` (≤ 40 bytes UTF-8, stored on the controller).
+
+### `valve.pulse`
+
+`a`: `{ "ms": 60 }` — how the latching valve driver drives its outputs. Stored
+on the controller; counts as a configuration change (`rev[2]`).
+
+- `ms` 20 to 100 in steps of 10: opening is one pulse of that length on the
+  zone's open output, closing one pulse of the same length on its close output.
+- `ms` 0, continuous (meant for testing only): the open output stays active,
+  supplying constant current, for as long as the zone waters. When the zone
+  stops it is switched off and a 100 ms pulse is sent on the close output.
+
+Errors: `INVALID_ARG` (any other value), `BUSY` (a zone is watering),
+`UNSUPPORTED` (hardware with the "held" driver, which has no `pulse` in
+`cfg.get`).
 
 ### `factory.reset`
 
@@ -354,6 +374,8 @@ PMF capable). 2.4 GHz only (ESP32 radio).
 ### Valves and limits
 
 - Every valve output is switched OFF at start-up, before anything else runs.
+  With the latching driver each valve also gets a close pulse (of the stored
+  length) as soon as the settings are loaded.
 - Every run has an end time held by the controller. It closes the valve itself
   when the time is up — phone connected or not, browser open or not, router up
   or not.

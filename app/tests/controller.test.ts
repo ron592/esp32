@@ -268,6 +268,99 @@ describe('manual watering', () => {
 
 });
 
+describe('valve pulse length (latching driver: an open and a close output per valve)', () => {
+  it('reports the setting only on hardware that has it', async () => {
+    const held = await makeApi();
+    expect((await held.api.getConfig()).valvePulseMs).toBeNull();
+    await expect(held.api.setValvePulse(40)).rejects.toMatchObject({ code: 'UNSUPPORTED' });
+    const latching = await makeApi({ valvePulseMs: 20 });
+    expect((await latching.api.getConfig()).valvePulseMs).toBe(20);
+  });
+
+  it('closes every valve with a pulse at start-up', async () => {
+    const { sim } = await makeApi({ valvePulseMs: 20 });
+    expect(sim.drive).toEqual([
+      { zone: 0, out: 'close', ms: 20 },
+      { zone: 1, out: 'close', ms: 20 },
+      { zone: 2, out: 'close', ms: 20 },
+    ]);
+  });
+
+  it('opens and closes with pulses of the chosen length', async () => {
+    const { sim, api } = await makeApi({ valvePulseMs: 20 });
+    await api.setValvePulse(70);
+    expect((await api.getConfig()).valvePulseMs).toBe(70);
+    sim.drive.length = 0;
+    await api.startZone(1, 60);
+    expect(sim.drive).toEqual([{ zone: 1, out: 'open', ms: 70 }]);
+    await advance(61000); // the controller's own timer ends the run
+    expect(sim.drive).toEqual([
+      { zone: 1, out: 'open', ms: 70 },
+      { zone: 1, out: 'close', ms: 70 },
+    ]);
+  });
+
+  it('accepts 20 to 100 ms in steps of 10, or continuous, and nothing else', async () => {
+    const { api } = await makeApi({ valvePulseMs: 20 });
+    for (const ms of [20, 30, 40, 50, 60, 70, 80, 90, 100, 0]) {
+      await api.setValvePulse(ms);
+      expect((await api.getConfig()).valvePulseMs).toBe(ms);
+    }
+    for (const ms of [10, 25, 110, -20, 20.5]) {
+      await expect(api.setValvePulse(ms)).rejects.toMatchObject({ code: 'INVALID_ARG' });
+    }
+    expect((await api.getConfig()).valvePulseMs).toBe(0);
+  });
+
+  it('continuous: holds the open output while watering, then releases it and pulses close', async () => {
+    const { sim, api } = await makeApi({ valvePulseMs: 20 });
+    await api.setValvePulse(0);
+    sim.drive.length = 0;
+    await api.startZone(0, 120);
+    await advance(60000);
+    expect(sim.drive).toEqual([{ zone: 0, out: 'hold', ms: 0 }]);
+    await api.stopZone(0);
+    expect(sim.drive).toEqual([
+      { zone: 0, out: 'hold', ms: 0 },
+      { zone: 0, out: 'release', ms: 0 },
+      { zone: 0, out: 'close', ms: 100 },
+    ]);
+    expect(sim.valves[0]).toBe(false);
+  });
+
+  it('cannot be changed while a zone is watering', async () => {
+    const { api } = await makeApi({ valvePulseMs: 20 });
+    await api.startZone(0, 60);
+    await expect(api.setValvePulse(50)).rejects.toMatchObject({ code: 'BUSY' });
+    expect((await api.getConfig()).valvePulseMs).toBe(20);
+    await api.stopZone(0);
+    await api.setValvePulse(50);
+    expect((await api.getConfig()).valvePulseMs).toBe(50);
+  });
+
+  it('survives a restart and is used for the start-up close pulses', async () => {
+    const { sim, relink } = await makeApi({ valvePulseMs: 20 });
+    await (await relink()).api.setValvePulse(90);
+    sim.drive.length = 0;
+    sim.powerCycle();
+    expect(sim.drive).toEqual([
+      { zone: 0, out: 'close', ms: 90 },
+      { zone: 1, out: 'close', ms: 90 },
+      { zone: 2, out: 'close', ms: 90 },
+    ]);
+    expect((await (await relink()).api.getConfig()).valvePulseMs).toBe(90);
+  });
+
+  it('counts as a configuration change, so other phones re-read it', async () => {
+    const { api } = await makeApi({ valvePulseMs: 20 });
+    const before = (await api.getState()).rev.config;
+    await api.setValvePulse(60);
+    expect((await api.getState()).rev.config).toBe(before + 1);
+    await api.setValvePulse(60); // unchanged: nothing to re-read
+    expect((await api.getState()).rev.config).toBe(before + 1);
+  });
+});
+
 describe('duplicate commands, timeouts and lost answers', () => {
   it('executes a repeated command id only once', async () => {
     const { sim, client } = await makeApi();

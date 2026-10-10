@@ -51,6 +51,18 @@ struct TzBlob {
   TzInfo tz;
 };
 
+struct ValveBlob {
+  uint8_t version;
+  uint8_t pulseMs;
+};
+
+constexpr bool validPulseMs(long ms) {
+  return ms == 0 || (ms >= VALVE_PULSE_MIN_MS && ms <= VALVE_PULSE_MAX_MS && ms % VALVE_PULSE_STEP_MS == 0);
+}
+#if VALVE_DRIVER_LATCHING
+static_assert(validPulseMs(LATCH_PULSE_MS), "LATCH_PULSE_MS: 0 (continuous) or 20 to 100 in steps of 10");
+#endif
+
 template <typename T>
 bool loadBlob(const char* key, T& blob) {
   if (prefs.getBytesLength(key) != sizeof(T)) return false;
@@ -165,11 +177,6 @@ void Controller::begin() {
     digitalWrite(ZONE_CLOSE_PINS[z], VALVE_IDLE_LEVEL);
 #endif
   }
-#if VALVE_DRIVER_LATCHING
-  // A latching valve keeps its last position; close each one explicitly.
-  for (uint8_t z = 0; z < ZONE_COUNT; z++) writeValve(z, false);
-#endif
-
   const int64_t t = nowMs();
   for (uint8_t z = 0; z < ZONE_COUNT; z++) {
     runs_[z] = {};
@@ -193,6 +200,11 @@ void Controller::begin() {
 
   prefs.begin("irrig", false);
   load();
+#if VALVE_DRIVER_LATCHING
+  // A latching valve keeps its last position; close each one explicitly,
+  // with the stored pulse length (hence after load()).
+  for (uint8_t z = 0; z < ZONE_COUNT; z++) writeValve(z, false);
+#endif
 
 #if RTC_DS3231
   Wire.begin(RTC_SDA_PIN, RTC_SCL_PIN);
@@ -225,6 +237,10 @@ void Controller::load() {
   if (loadBlob("names", nb) && nb.zones == ZONE_COUNT) memcpy(zoneNames_, nb.names, sizeof(zoneNames_));
   TzBlob tb;
   if (loadBlob("tz", tb) && tb.tz.count <= 8) tz_ = tb.tz;
+#if VALVE_DRIVER_LATCHING
+  ValveBlob vb;
+  if (loadBlob("valve", vb) && validPulseMs(vb.pulseMs)) valvePulseMs_ = vb.pulseMs;
+#endif
 }
 
 void Controller::saveSchedules() {
@@ -267,6 +283,13 @@ void Controller::saveTz() {
   prefs.putBytes("tz", &tb, sizeof(tb));
 }
 
+void Controller::saveValve() {
+  ValveBlob vb = {};
+  vb.version = STORAGE_VERSION;
+  vb.pulseMs = valvePulseMs_;
+  prefs.putBytes("valve", &vb, sizeof(vb));
+}
+
 void Controller::factoryReset() {
   stopAll();
   prefs.clear();
@@ -279,13 +302,31 @@ void Controller::writeValve(uint8_t zone, bool open) {
   // Never drive the open and close outputs of one valve at the same time.
   digitalWrite(ZONE_PINS[zone], VALVE_IDLE_LEVEL);
   digitalWrite(ZONE_CLOSE_PINS[zone], VALVE_IDLE_LEVEL);
+  if (open && valvePulseMs_ == 0) {
+    // Continuous: the open output stays active until the zone is stopped.
+    digitalWrite(ZONE_PINS[zone], VALVE_ACTIVE_LEVEL);
+    return;
+  }
   const uint8_t pin = open ? ZONE_PINS[zone] : ZONE_CLOSE_PINS[zone];
   digitalWrite(pin, VALVE_ACTIVE_LEVEL);
-  delay(LATCH_PULSE_MS);
+  // Closing after a continuous run has no chosen length: use the longest.
+  delay(valvePulseMs_ ? valvePulseMs_ : VALVE_PULSE_MAX_MS);
   digitalWrite(pin, VALVE_IDLE_LEVEL);
 #else
   digitalWrite(ZONE_PINS[zone], open ? VALVE_ACTIVE_LEVEL : VALVE_IDLE_LEVEL);
 #endif
+}
+
+Result Controller::setValvePulseMs(long ms) {
+  if (!valvePulseAdjustable()) return RES_UNSUPPORTED;
+  if (!validPulseMs(ms)) return RES_INVALID_ARG;
+  // An open valve is closed the way it was opened.
+  if (activeCount() > 0) return RES_BUSY;
+  if (valvePulseMs_ == ms) return RES_OK;
+  valvePulseMs_ = (uint8_t)ms;
+  revConfig_++;
+  saveValve();
+  return RES_OK;
 }
 
 uint8_t Controller::activeCount() const {

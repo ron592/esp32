@@ -396,6 +396,10 @@ const char* Api::dispatch(const char* op, JsonObjectConst a, JsonDocument& res, 
     if (!intArg(a["z"], 0, ZONE_COUNT - 1, &zone) || !name) return "INVALID_ARG";
     return errorCode(c_.setZoneName((uint8_t)zone, name));
   }
+  if (!strcmp(op, "valve.pulse")) {
+    if (!a["ms"].is<long>()) return "INVALID_ARG";
+    return errorCode(c_.setValvePulseMs(a["ms"].as<long>()));
+  }
   if (!strcmp(op, "factory.reset")) {
     // Answer first; the main loop wipes and restarts shortly after. Wi-Fi
     // settings and certificates stay: a network reset needs the button.
@@ -556,6 +560,8 @@ void Api::writeConfig(JsonObject r) {
   caps["ms"] = MAX_SCHEDULES;
   caps["mr"] = MAX_RUN_S;
   caps["auto"] = SENSOR_COUNT > 0;
+  // Only with the latching valve driver, whose pulse length is a setting.
+  if (c_.valvePulseAdjustable()) r["pulse"] = c_.valvePulseMs();
 }
 
 void Api::writeState(JsonObject r) {

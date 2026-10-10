@@ -156,7 +156,7 @@ export function Pairing({ demo }: { demo?: boolean }) {
         <>
           <h2>{t.pair.introTitle}</h2>
           <p className="lead">{t.pair.introBody(`\u2068${address || '—'}\u2069`)}</p>
-          <div className="card flat steps">
+          <div className="card steps">
             <div className="step">
               <span className="n">1</span>
               <span>{t.pair.intro1}</span>
@@ -206,12 +206,8 @@ export function Pairing({ demo }: { demo?: boolean }) {
           ) : (
             <p className="lead">{t.pair.claimBody}</p>
           )}
-          {state.conn.keyRejected && (
-            <div style={{ marginBottom: 12 }}>
-              <Notice>{t.pair.claimRejected}</Notice>
-            </div>
-          )}
-          <div className="card flat">
+          {state.conn.keyRejected && <Notice>{t.pair.claimRejected}</Notice>}
+          <div className="card">
             <Chip tone={state.conn.pairingOpen ? 'ok' : 'warn'} busy={!state.conn.pairingOpen}>
               {state.conn.pairingOpen ? t.pair.windowOpen : t.pair.windowClosed}
             </Chip>
@@ -228,7 +224,7 @@ export function Pairing({ demo }: { demo?: boolean }) {
             )}
           </div>
           {!(claimCode) && (
-            <div className="card flat">
+            <div className="card">
               <label className="field-label" htmlFor="setup-code">
                 {t.pair.code}
               </label>
@@ -255,7 +251,7 @@ export function Pairing({ demo }: { demo?: boolean }) {
         <>
           <h2>{t.pair.detailsTitle}</h2>
           <p className="lead">{t.pair.detailsBody}</p>
-          <div className="card flat">
+          <div className="card">
             <label className="field-label">{t.pair.name}</label>
             <input
               className={`input ${nameError ? 'bad' : ''}`}
@@ -272,7 +268,7 @@ export function Pairing({ demo }: { demo?: boolean }) {
             <input className="input" value={location} maxLength={40} placeholder={t.pair.locationPh} onChange={(e) => setLocation(e.target.value)} />
           </div>
           {zones.length > 0 && (
-            <div className="card flat">
+            <div className="card">
               <div className="field-label">{t.pair.zoneNames}</div>
               {zones.map((zone, i) => (
                 <input

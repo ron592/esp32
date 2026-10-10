@@ -13,6 +13,9 @@ import {
   PROTOCOL_VERSION,
   SensorStatus,
   StopReason,
+  VALVE_PULSE_MAX_MS,
+  VALVE_PULSE_MIN_MS,
+  VALVE_PULSE_STEP_MS,
   ZoneSource,
   type DeviceErrorCode,
 } from '../protocol/constants';
@@ -62,6 +65,11 @@ export interface SimHardware {
   maxSchedules: number;
   maxRunS: number;
   sensors: { name: string; zone: number }[];
+  /**
+   * Latching valve driver (an open and a close output per zone) and its
+   * default pulse length in ms; undefined = "held" driver, no such setting.
+   */
+  valvePulseMs?: number;
 }
 
 export interface SimNv {
@@ -72,6 +80,8 @@ export interface SimNv {
   nextScheduleId: number;
   rev: [number, number, number];
   tz: { off: number; tr: [number, number][] };
+  /** Valve pulse length in ms, 0 = continuous (latching driver only). */
+  pulseMs?: number;
 }
 
 export interface SimStorage {
@@ -134,8 +144,13 @@ function isInt(v: unknown, min: number, max: number): v is number {
 }
 
 export class SimController {
-  /** Physical valve outputs. */
+  /** Valve state as driven by the controller. */
   valves: boolean[] = [];
+  /**
+   * Latching driver: what was sent to the two outputs of each valve, in order.
+   * 'hold' = open output switched on and kept on, 'release' = switched off.
+   */
+  drive: { zone: number; out: 'open' | 'close' | 'hold' | 'release'; ms: number }[] = [];
   /** Test hooks: swallow the next N answers / ignore the next N requests. */
   dropResponses = 0;
   ignoreRequests = 0;
@@ -249,6 +264,12 @@ export class SimController {
     this.bootMs = t;
     this.timeValid = false;
     this.pairingUntilMs = this.nv.owners.length === 0 ? t + PAIR_WINDOW_BOOT_MS : 0;
+    if (this.latching()) {
+      // Settings stored before this one existed.
+      this.nv.pulseMs ??= this.hw.valvePulseMs;
+      // A latching valve keeps its last position; close each one explicitly.
+      for (let z = 0; z < this.hw.zones; z++) this.driveValve(z, false);
+    }
     this.sample(true);
   }
 
@@ -269,6 +290,7 @@ export class SimController {
       nextScheduleId: 1,
       rev: [0, 0, 0],
       tz: { off: 0, tr: [] },
+      ...(this.hw.valvePulseMs === undefined ? {} : { pulseMs: this.hw.valvePulseMs }),
     };
   }
 
@@ -435,6 +457,8 @@ export class SimController {
         return this.opAutoPut(a.r as WireAuto);
       case 'zone.name':
         return this.opZoneName(a);
+      case 'valve.pulse':
+        return this.opValvePulse(a);
       case 'factory.reset':
         // Answer first, then wipe and restart.
         setTimeout(() => this.factoryReset(), 50);
@@ -611,6 +635,19 @@ export class SimController {
     this.storage.save(this.nv);
   }
 
+  private opValvePulse(a: Record<string, unknown>): void {
+    if (!this.latching()) throw new Reject('UNSUPPORTED');
+    const ms = a.ms;
+    const valid = ms === 0 || (isInt(ms, VALVE_PULSE_MIN_MS, VALVE_PULSE_MAX_MS) && ms % VALVE_PULSE_STEP_MS === 0);
+    if (!valid) throw new Reject('INVALID_ARG', 'ms');
+    // An open valve is closed the way it was opened.
+    if (this.activeCount() > 0) throw new Reject('BUSY');
+    if (this.nv.pulseMs === ms) return;
+    this.nv.pulseMs = ms as number;
+    this.nv.rev[2]++;
+    this.storage.save(this.nv);
+  }
+
   /** The app's factory reset: owners, schedules and settings. Wi-Fi settings stay (physical reset only). */
   private factoryReset(): void {
     this.nv = this.defaults();
@@ -619,6 +656,25 @@ export class SimController {
   }
 
   // ── valves ─────────────────────────────────────────────────────────────
+
+  private latching(): boolean {
+    return this.hw.valvePulseMs !== undefined;
+  }
+
+  /** The latching driver's two outputs per valve (firmware: Controller::writeValve). */
+  private driveValve(z: number, open: boolean): void {
+    if (!this.latching()) return;
+    const ms = this.nv.pulseMs ?? 0;
+    const last = this.drive.filter((d) => d.zone === z).pop();
+    if (last?.out === 'hold') this.drive.push({ zone: z, out: 'release', ms: 0 });
+    if (open && ms === 0) {
+      // Continuous: the open output stays active until the zone is stopped.
+      this.drive.push({ zone: z, out: 'hold', ms: 0 });
+      return;
+    }
+    // Closing after a continuous run has no chosen length: use the longest.
+    this.drive.push({ zone: z, out: open ? 'open' : 'close', ms: ms || VALVE_PULSE_MAX_MS });
+  }
 
   private activeCount(): number {
     return this.runs.filter(Boolean).length;
@@ -629,12 +685,14 @@ export class SimController {
     const t = this.now();
     this.runs[z] = { source, startMs: t, endMs: t + limited * 1000, totalS: limited };
     this.valves[z] = true;
+    this.driveValve(z, true);
   }
 
   private stopZone(z: number, reason: StopReason): void {
     const run = this.runs[z];
     this.valves[z] = false;
     if (!run) return;
+    this.driveValve(z, false);
     if (run.source === ZoneSource.Auto) this.autoLastEndMs[z] = this.now();
     this.runs[z] = null;
     this.lastStop[z] = reason;
@@ -801,6 +859,7 @@ export class SimController {
         mr: this.hw.maxRunS,
         auto: this.hw.sensors.length > 0,
       },
+      ...(this.latching() ? { pulse: this.nv.pulseMs ?? 0 } : {}),
     };
   }
 
